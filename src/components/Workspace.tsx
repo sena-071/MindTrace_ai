@@ -170,7 +170,7 @@ export function Workspace({
             </Notice>
           ) : null}
 
-          {showQuestion ? (
+          {actionError?.error.isSessionLost ? null : showQuestion ? (
             <QuestionCard
               key={showQuestion.id}
               session={session}

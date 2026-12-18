@@ -69,8 +69,9 @@ export function PreviewMap() {
       <div
         className="preview__canvas"
         aria-hidden="true"
+        inert
         ref={wrapRef}
-        style={{ height: direction === 'TB' ? canvasHeight(positions, 'TB') : undefined }}
+        style={{ height: direction === 'TB' ? canvasHeight(positions, 'TB') : 260 }}
       >
         {width > 0 ? (
         <ReactFlowProvider>

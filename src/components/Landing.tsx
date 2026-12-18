@@ -217,9 +217,7 @@ function LivePanel({
                   Try the algebra demo instead
                 </Button>
               }
-            >
-              {/ACCESS_CODE/i.test(error.code) ? 'Enter the access code and try again.' : null}
-            </Notice>
+            />
           ) : null}
 
           <div className="live__actions">

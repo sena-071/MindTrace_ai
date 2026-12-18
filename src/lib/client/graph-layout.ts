@@ -9,7 +9,7 @@ export type PositionedConcept = {
   y: number;
 };
 
-export const NODE_WIDTH = 196;
+export const NODE_WIDTH = 180;
 export const NODE_WIDTH_COMPACT = 156;
 export const NODE_HEIGHT = 76;
 
@@ -69,7 +69,7 @@ export function layoutConcepts(
     nodes.forEach((id, i) => order.set(id, i));
   });
 
-  const mainGap = direction === 'LR' ? 92 : 56; // between layers
+  const mainGap = direction === 'LR' ? 64 : 52; // between layers
   const crossGap = direction === 'LR' ? 30 : 18; // between siblings
   const mainSize = direction === 'LR' ? nodeWidth : NODE_HEIGHT;
   const crossSize = direction === 'LR' ? NODE_HEIGHT : nodeWidth;
@@ -92,6 +92,45 @@ export function layoutConcepts(
     });
   });
   return out;
+}
+
+export type ChosenLayout = {
+  direction: Direction;
+  positions: PositionedConcept[];
+  zoom: number;
+  height: number;
+};
+
+function extent(positions: PositionedConcept[], nodeWidth: number) {
+  return {
+    w: Math.max(0, ...positions.map((p) => p.x)) + nodeWidth,
+    h: Math.max(0, ...positions.map((p) => p.y)) + NODE_HEIGHT,
+  };
+}
+
+/**
+ * Picks the orientation that keeps labels largest for this container width:
+ * left-to-right for shallow maps on wide panels, top-to-bottom for deep maps or
+ * narrow screens. Returns the canvas height that fits the graph at that zoom.
+ */
+export function chooseLayout(concepts: Concept[], edges: Edge[], width: number): ChosenLayout {
+  const avail = Math.max(240, width - 32);
+  const lr = layoutConcepts(concepts, edges, 'LR');
+  const tb = layoutConcepts(concepts, edges, 'TB');
+  const lrSize = extent(lr, NODE_WIDTH);
+  const tbSize = extent(tb, NODE_WIDTH_COMPACT);
+  const zLR = Math.min(1.1, avail / lrSize.w, 440 / lrSize.h);
+  const zTB = Math.min(1.1, avail / tbSize.w, 600 / tbSize.h);
+  const useTB = zTB > zLR + 0.08;
+  const zoom = useTB ? zTB : zLR;
+  const size = useTB ? tbSize : lrSize;
+  return {
+    direction: useTB ? 'TB' : 'LR',
+    positions: useTB ? tb : lr,
+    zoom,
+    // Room above for the "Checking now" flag and below for the zoom controls.
+    height: Math.round(Math.min(680, Math.max(260, size.h * zoom + 120))),
+  };
 }
 
 export function prerequisitesOf(id: string, edges: Edge[]): string[] {

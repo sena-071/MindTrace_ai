@@ -78,6 +78,7 @@ export function QuestionCard({
   const [choice, setChoice] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLHeadingElement>(null);
+  const feedbackBoxRef = useRef<HTMLElement>(null);
 
   const submitted = pending && pending.question.id === question.id ? pending : null;
   const selected = submitted ? submitted.selectedOptionId : choice;
@@ -90,7 +91,10 @@ export function QuestionCard({
 
   // Feedback arrived: move focus to it so it is read and Continue is one Tab away.
   useEffect(() => {
-    if (submitted) feedbackRef.current?.focus();
+    if (!submitted) return;
+    feedbackRef.current?.focus({ preventScroll: true });
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    feedbackBoxRef.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
   }, [submitted]);
 
   const Icon = KIND_ICON[question.kind];
@@ -173,6 +177,7 @@ export function QuestionCard({
         {submitted && fb && step ? (
           <motion.section
             key={`fb-${question.id}`}
+            ref={feedbackBoxRef}
             className={`feedback ${fb.isCorrect ? 'feedback--ok' : 'feedback--miss'}`}
             aria-labelledby="fb-title"
             initial={reduce ? false : { opacity: 0, y: 8 }}

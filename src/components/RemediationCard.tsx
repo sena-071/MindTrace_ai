@@ -3,7 +3,7 @@
 import { BookOpen, Lightbulb, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { Remediation, Session } from '@/lib/client/types';
-import { conceptLabel, KIND_LABEL } from '@/lib/client/vocabulary';
+import { conceptLabel } from '@/lib/client/vocabulary';
 import { MathText } from './MathText';
 import { Button } from './ui';
 
@@ -68,9 +68,6 @@ export function RemediationCard({
               <li key={`${a.questionId}-${i}`}>
                 <X size={14} aria-hidden="true" />
                 <span>
-                  <strong>
-                    {KIND_LABEL[a.kind]} on {conceptLabel(session, a.conceptId)}.
-                  </strong>{' '}
                   <MathText text={a.evidence} />
                 </span>
               </li>

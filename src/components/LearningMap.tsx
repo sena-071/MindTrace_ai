@@ -18,6 +18,7 @@ import { Check, Crosshair, Target, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  chooseLayout,
   dependentsOf,
   layoutConcepts,
   prerequisitesOf,
@@ -107,7 +108,7 @@ const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<Conc
 export const nodeTypes = { concept: ConceptNode };
 
 export function fitPadding(direction: Direction) {
-  return direction === 'TB' ? 0.05 : 0.14;
+  return direction === 'TB' ? 0.05 : 0.06;
 }
 
 export function AutoFit({ signature, direction }: { signature: string; direction: Direction }) {
@@ -161,12 +162,11 @@ export function LearningMap({
 }) {
   const { lesson } = session;
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>();
-  const direction: Direction = width > 0 && width < 560 ? 'TB' : 'LR';
-
-  const positions = useMemo(
-    () => layoutConcepts(lesson.concepts, lesson.edges, direction),
-    [lesson.concepts, lesson.edges, direction],
+  const layout = useMemo(
+    () => chooseLayout(lesson.concepts, lesson.edges, width || 720),
+    [lesson.concepts, lesson.edges, width],
   );
+  const { direction, positions } = layout;
 
   const nodes = useMemo<ConceptNodeType[]>(() => {
     const byId = new Map(lesson.concepts.map((c) => [c.id, c]));
@@ -230,7 +230,7 @@ export function LearningMap({
     [onSelect],
   );
 
-  const height = canvasHeight(positions, direction);
+  const height = layout.height;
   const signature = `${direction}:${positions.length}:${width}`;
 
   return (
@@ -258,7 +258,7 @@ export function LearningMap({
               zoomOnDoubleClick={false}
               aria-label="Concept map. Arrows point from a prerequisite to the concept that builds on it."
             >
-              <Controls showInteractive={false} position="bottom-right" />
+              <Controls showInteractive={false} position="bottom-left" orientation="horizontal" />
               <AutoFit signature={signature} direction={direction} />
             </ReactFlow>
           </ReactFlowProvider>

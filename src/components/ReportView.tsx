@@ -3,11 +3,14 @@
 import { Check, Printer, X } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Concept, ConceptStatus, Session } from '@/lib/client/types';
-import { conceptLabel, KIND_LABEL } from '@/lib/client/vocabulary';
+import { KIND_LABEL } from '@/lib/client/vocabulary';
 import { MathText } from './MathText';
 import { Button, StatusChip } from './ui';
 
 type Change = { concept: Concept; before: string; after: string };
+
+const list = (items: string[]) => new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(items);
+const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
 /** Concepts where the evidence moved from incorrect to correct (or back), from attempts only. */
 function changesFrom(session: Session): Change[] {
@@ -22,7 +25,7 @@ function changesFrom(session: Session): Change[] {
       out.push({
         concept,
         before: `incorrect on the ${KIND_LABEL[list[firstMiss].kind].toLowerCase()}`,
-        after: `correct ${list.slice(firstMiss + 1).filter((a) => a.isCorrect).length} time(s) afterwards`,
+        after: `answered correctly ${times(list.slice(firstMiss + 1).filter((a) => a.isCorrect).length)} after that`,
       });
     }
   }
@@ -38,19 +41,17 @@ function recommendation(session: Session): string {
   const unassessed = by('unassessed');
 
   if (gaps.length) {
-    return `Practice ${gaps.map((c) => c.label).join(' and ')} a little more, then return to ${
+    return `Practice ${list(gaps.map((c) => c.label))} a little more, then return to ${
       target?.label ?? 'the main goal'
     }. The evidence still points there.`;
   }
   if (learning.length) {
-    return `Keep practicing ${learning.map((c) => c.label).join(' and ')}. You have some correct answers, but not enough yet to call it mastered.`;
+    return `Keep practicing ${list(learning.map((c) => c.label))}. You have some correct answers there, but not enough yet to call it mastered.`;
   }
   if (unassessed.length) {
-    return `No suspected gap was detected in this session. ${unassessed
-      .map((c) => c.label)
-      .join(', ')} ${unassessed.length === 1 ? 'was' : 'were'} not checked, so try a new session to cover ${
-      unassessed.length === 1 ? 'it' : 'them'
-    }.`;
+    return `No suspected gap was detected in this session. ${list(unassessed.map((c) => c.label))} ${
+      unassessed.length === 1 ? 'was' : 'were'
+    } not checked, so a new session can cover ${unassessed.length === 1 ? 'it' : 'them'}.`;
   }
   return 'No suspected gap was detected in this session. Try a harder problem on the same topic to keep it fresh.';
 }
@@ -103,14 +104,14 @@ export function ReportView({
           <h3 id="changed-title">What changed</h3>
           <ul className="changes">
             {changes.map((c) => (
-              <li key={c.concept.id}>
-                <button type="button" className="linkchip" onClick={() => onSelectConcept(c.concept.id)}>
+              <li key={c.concept.id} className="change">
+                <button type="button" className="change__name" onClick={() => onSelectConcept(c.concept.id)}>
                   {c.concept.label}
                 </button>
-                <span>
-                  {c.before}, then {c.after}.
-                </span>
                 <StatusChip status={c.concept.status} size="sm" />
+                <p className="change__text">
+                  First {c.before}, then {c.after}.
+                </p>
               </li>
             ))}
           </ul>
@@ -158,9 +159,7 @@ export function ReportView({
                 <div className="trace__body">
                   <p className="trace__meta">
                     <strong>{a.isCorrect ? 'Correct' : 'Not correct'}</strong>
-                    <span>
-                      {KIND_LABEL[a.kind]} on {conceptLabel(session, a.conceptId)}
-                    </span>
+                    <span>Question {i + 1}</span>
                   </p>
                   <p className="trace__text">
                     <MathText text={a.evidence} />

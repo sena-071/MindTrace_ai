@@ -579,7 +579,7 @@ a {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 56px;
-  align-items: center;
+  align-items: start;
 }
 .hero__copy {
   display: grid;
@@ -618,6 +618,7 @@ a {
 }
 .hero__visual {
   min-width: 0;
+  padding-top: 12px;
 }
 
 .resume {
@@ -1043,7 +1044,8 @@ a {
   width: 36px;
   height: 36px;
   background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 0;
+  border-right: 1px solid var(--line);
   color: var(--ink);
 }
 .map .react-flow__controls-button:hover {
@@ -1056,6 +1058,13 @@ a {
 }
 .react-flow__attribution {
   font-size: 10px;
+  padding: 0 !important;
+}
+.react-flow__attribution a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
 }
 
 .react-flow__node-concept {
@@ -1068,7 +1077,7 @@ a {
 
 .cnode {
   position: relative;
-  width: 196px;
+  width: 180px;
   min-height: 76px;
   padding: 11px 13px 12px;
   border-radius: var(--r-md);
@@ -1097,7 +1106,7 @@ a {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 650;
   line-height: 1.2;
   white-space: nowrap;
@@ -1107,7 +1116,7 @@ a {
   place-items: center;
 }
 .cnode__label {
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 650;
   line-height: 1.25;
   color: var(--ink);
@@ -1796,12 +1805,39 @@ fieldset:not(:disabled) .option:hover {
   display: grid;
   gap: 8px;
 }
-.changes li {
-  display: flex;
-  flex-wrap: wrap;
+.change {
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 8px 10px;
+  gap: 4px 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.change__name {
+  justify-self: start;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+  min-height: 24px;
+}
+.change__name:hover {
+  text-decoration-color: var(--moss-600);
+}
+.change .chip {
+  justify-self: end;
+}
+.change__text {
+  grid-column: 1 / -1;
   color: var(--ink-2);
+  font-size: 0.9375rem;
 }
 .groups {
   display: grid;
@@ -2081,10 +2117,14 @@ fieldset:not(:disabled) .option:hover {
   }
 }
 
-@media (max-width: 400px) {
-  .wordmark__ai {
+@media (max-width: 560px) {
+  /* The hero's primary action sits directly below; one sample button is enough. */
+  .topbar__nav .btn {
     display: none;
   }
+}
+
+@media (max-width: 400px) {
   .navlink {
     padding: 0 6px;
     font-size: 0.9375rem;
