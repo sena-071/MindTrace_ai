@@ -51,7 +51,8 @@ export function post<T>(schema: z.ZodType<T>, handle: (data: T, req: Request) =>
         }
         throw invalid;
       }
-      return json(await handle(result.data, req));
+      const resultBody = await handle(result.data, req);
+      return resultBody instanceof Response ? resultBody : json(resultBody);
     } catch (error) {
       const failure = error instanceof ApiFailure ? error : unavailable();
       return json({ error: { code: failure.code, message: failure.message } }, failure.status);

@@ -28,6 +28,12 @@ Choose **Try the algebra demo**. The prebuilt lesson uses four concepts and a pr
 
 A different choice can change the path. For example, a correct distribution probe leads to a check of inverse operations. A single correct retest counts as learning. Two consecutive correct answers on distinct questions support the session's mastery label.
 
+## Offline practice
+
+Visit [MindTrace AI](https://mindtrace-ai-ruddy.vercel.app) once online and open [offline practice](https://mindtrace-ai-ruddy.vercel.app/offline). Let the page finish loading in a browser with service workers and site storage enabled. English, French and Arabic practice use a separate public algebra bank. The main online experience remains in English. Groq generation requires connectivity.
+
+The service worker caches only the practice screen, its styles and scripts. A root navigation that fails offline opens practice. The device saves choices per browser profile and lesson ID. Return to the same browser and open the app online to sync. The queue retries when connectivity returns and while a page is open. Clearing site data removes unsynced choices and the identity used to access previous history. A shared browser profile is one learner.
+
 ## Live configuration
 
 Create a private `.env.local` only if you do not have one. Use [.env.example](.env.example) for the variable names. Never commit local secrets or add a public prefix.
@@ -38,10 +44,19 @@ Create a private `.env.local` only if you do not have one. Use [.env.example](.e
 | `GROQ_MODEL` | Tested model ID `openai/gpt-oss-120b` |
 | `SESSION_SECRET` | Stable random secret shared across instances. Use at least 32 random bytes encoded as base64url |
 | `LIVE_ACCESS_CODE` | Private production access code for generating lessons |
+| `DATABASE_URL` | Optional Neon PostgreSQL connection string for persistent history |
 
 Restart after changing settings. Development allows live generation without a code. Production requires all four settings for live generation. The status endpoint checks configuration only. A provider outage or quota limit can still interrupt a request. Rotate any credential previously exposed in a screenshot.
 
-**Sample demo • prebuilt lesson** runs entirely on the application server. **Groq-generated lesson** sends the submitted topic or text to GroqCloud. Avoid personal or sensitive material. The server has no database or student-text logs. The browser saves progress, including the encrypted session and displayed content, on that device. Starting a new lesson clears the saved session.
+**Sample demo • prebuilt lesson** uses the application server. **Groq-generated lesson** sends the submitted material to GroqCloud. Avoid personal or sensitive material. The browser saves session progress locally. If configured, Neon stores the public knowledge map, assessment evidence, progress and timestamps. Generated content can reflect the topic. The database excludes the original input field, bank, answer keys, session tokens and credentials.
+
+## Neon
+
+Run `npm.cmd run db:migrate` once per database before serving traffic. The migration needs permission to create a schema and restricted role. Subsequent runs verify the migration checksum. The runtime sets the restricted role and hashed learner identifier inside each transaction. PostgreSQL row-level security checks every read and write. Keep production secrets separate from previews.
+
+History is scoped by a signed 90-day HttpOnly cookie. There is no account recovery or cross-device identity. Use a separate browser profile on shared devices. Rotating the session secret invalidates the cookie. Existing rows remain in Neon until deleted by an administrator. If Neon is unavailable, online practice continues with encrypted tokens. The next successful state change saves the whole session. A final failed online save has no automatic retry. Offline practice has a persistent retry queue. Duplicate writes cannot increase the attempt count.
+
+Run `node --env-file=.env.local tests/database.mjs` against a running production build with the same database and session secret. The integration test uses two fresh profiles and removes their records.
 
 ## Architecture and limits
 
@@ -67,12 +82,12 @@ In a second terminal at the project root run `npm.cmd run test:api`. Set `TEST_U
 
 The initial integration combined frontend `d669b59` with backend commits `7ae1d66` and `8f927a1`. Clean install, lint, typecheck, nine tests, production build, and the HTTP suite passed. The HTTP suite also ran without credentials. Windows blocked the default child-process build and test launches, so tests run in one process and the build uses worker threads.
 
-The authenticated model list confirmed `openai/gpt-oss-120b`. The first JSON smoke response took about 1.62 seconds and supplied too few questions. One repair took about 3.66 seconds and supplied nine items, but four keys were incorrect on manual review. The final generator separates answers from distractors and checks supported math forms. Its regression tests use local fixtures. The revised prompt has not had a further paid or quota-consuming test.
+The authenticated model list confirmed `openai/gpt-oss-120b`. The first smoke response supplied too few questions. A repair supplied nine items with four incorrect keys. The revised generator separates answers from distractors and checks supported math forms. Its live check returned nine correctly keyed one-step equations in about 6.33 seconds. Future generations can still contain mistakes.
 
 ## Release checklist
 
 1. Verify the clean integrated `main` branch, sample journey, remaining gaps, expired-session handling and mobile layout. Review Git for local environment files and rotate any exposed credentials.
 2. With deployment approval, [import the GitHub repository](https://vercel.com/new) in Vercel. Choose the Next.js preset, repository root, Node.js 24 and the Hobby plan for eligible personal use. Keep the default Vercel hostname.
-3. Add the four private [environment variables](https://vercel.com/docs/environment-variables) to Production before deploying. For a sample-only deployment, set only `SESSION_SECRET`. Keep live credentials out of untrusted previews.
+3. Add the five private [environment variables](https://vercel.com/docs/environment-variables) to Production before deploying. For a sample-only deployment, set only `SESSION_SECRET`. Keep live credentials out of untrusted previews.
 4. Open the deployed URL in a fresh browser. Check `/api/status`, finish the sample without a code and verify the live gate. Share a code privately only when permitted. Do not include it in the video or public submission.
 5. Check the [organizer rules](https://ryzehacks.devpost.com/rules) before any submission. A repository push does not submit an entry.

@@ -4,6 +4,7 @@ import type { Bank } from "./bank.ts";
 import { ApiFailure } from "./errors.ts";
 
 export type State = {
+  history?: { owner: string; id: string; started: string };
   mode: Mode;
   bank: Bank;
   expires: number;

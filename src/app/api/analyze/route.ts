@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { start, present } from "@/lib/server/engine";
+import { start } from "@/lib/server/engine";
 import { generate } from "@/lib/server/groq";
 import { post } from "@/lib/server/http";
 import { authorize } from "@/lib/server/live";
 import { sample } from "@/lib/server/sample";
-import { seal } from "@/lib/server/session";
+import { sessionResponse } from "@/lib/server/history";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -18,5 +18,5 @@ export const POST = post(input, async (data, req) => {
   if (data.mode === "live") authorize(req, data.accessCode);
   const bank = data.mode === "live" ? await generate(data.text) : sample;
   const state = start(data.mode, bank);
-  return present(state, seal(state), null);
+  return sessionResponse(req, state, null, true);
 });
