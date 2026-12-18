@@ -26,3 +26,12 @@ type Session = {
 - POST /api/answer { sessionToken: string, questionId: string, optionId: string } -> Session with feedback for the submitted question, updated graph/evidence and next stage. If stage='question', response.question is the NEXT question; frontend should show feedback and wait for Continue before revealing it. In other stages question=null.
 - POST /api/continue { sessionToken: string } -> Session. Only valid from 'remediation'; returns stage='question', question.kind='retest', remediation=null. No extra API call needed for Continue from answer feedback if next stage already supplied.
 - GET /api/status as above. No other endpoint required. Frontend must never need answer keys other than just-submitted question's feedback.correctOptionId. Ensure sessions do not disclose future correct answers anywhere, including error messages. Reject answers that don't match the active question and illegal stage transitions. Stateless replay of an old valid token cannot modify another user's session; do not represent mastery as a certified record. Limits: at most 12 answered questions, no repeated question IDs per session, clear completion if still unresolved. Keep evidence from previous questions.
+
+## Optional history and offline routes
+
+Existing response types and request fields stay unchanged. The browser sends a signed HttpOnly cookie automatically. Do not put this value in application state. JSON responses are no-store.
+
+- GET /api/history returns { lessons } with the 25 most recently updated lessons for this browser. Each entry includes id, startedAt, updatedAt, mode, stage, lesson, attempts, progress and suspectedGapId. A missing profile returns an empty array. A read outage returns HISTORY_UNAVAILABLE (503).
+- GET /api/offline initializes a browser profile and returns { profile } with an opaque identifier or null if storage is disabled.
+- POST /api/offline accepts { profile, id, language, started, actions }. Use a fresh UUID v4, a UTC ISO timestamp, and en, fr or ar. Actions are a sequence of option IDs a through d and next after remediation. The server replays the curated bank. A valid upload returns { saved: true }. An identical retry is safe. Profile mismatch returns 403, divergent history 409, and an unavailable database 503. Keep unsaved actions locally.
+- /offline and /mindtrace-sw.js provide a static, public practice shell. Cache only its allowlisted assets. Live lessons and API results stay outside the cache.
