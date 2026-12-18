@@ -178,7 +178,7 @@ a {
   z-index: 100;
   background: var(--forest-900);
   color: #fff;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-radius: var(--r-sm);
   text-decoration: none;
   font-weight: 600;
@@ -227,7 +227,7 @@ a {
   border-radius: 12px;
   border: 1.5px solid transparent;
   font-weight: 600;
-  font-size: 0.9875rem;
+  font-size: 1rem;
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
@@ -279,7 +279,7 @@ a {
 .btn--quiet {
   background: transparent;
   color: var(--ink-2);
-  padding: 0 14px;
+  padding: 0 16px;
 }
 .btn--quiet:hover:not(:disabled) {
   background: var(--surface-2);
@@ -345,7 +345,7 @@ a {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  padding: 3px 11px;
+  padding: 4px 12px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
@@ -372,11 +372,11 @@ a {
   line-height: 1;
 }
 .chip--md {
-  padding: 6px 11px;
+  padding: 6px 12px;
   font-size: 0.875rem;
 }
 .chip--sm {
-  padding: 4px 9px;
+  padding: 4px 8px;
   font-size: 0.8125rem;
 }
 .chip--unassessed {
@@ -407,7 +407,7 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 12px 16px;
-  padding: 14px 16px;
+  padding: 16px;
   border-radius: var(--r-md);
   border: 1px solid;
   margin-bottom: 16px;
@@ -491,7 +491,7 @@ a {
   border: 1.5px solid var(--line-strong);
   border-radius: 12px;
   background: var(--surface);
-  padding: 12px 14px;
+  padding: 12px 16px;
   font-size: 1rem;
   line-height: 1.5;
   transition: border-color var(--dur-1) var(--ease-out);
@@ -624,7 +624,7 @@ a {
 .resume {
   display: grid;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 16px;
   border-radius: var(--r-md);
   border: 1px solid var(--moss-200);
   background: var(--moss-50);
@@ -651,7 +651,7 @@ a {
   background-color: var(--forest-900);
   background-image: radial-gradient(rgba(134, 201, 172, 0.16) 1px, transparent 1.2px);
   background-size: 22px 22px;
-  padding: 14px 14px 18px;
+  padding: 16px 16px 20px;
   box-shadow: var(--shadow-2);
   color: #d6e8df;
 }
@@ -670,7 +670,7 @@ a {
 }
 .preview__tag {
   display: inline-flex;
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid rgba(201, 222, 211, 0.4);
   font-size: 0.8125rem;
@@ -718,8 +718,7 @@ a {
 }
 .live__title {
   font-size: 1.375rem;
-  letter-spacing: -0.02em;
-  font-weight: 700;
+  font-weight: 600;
 }
 .live__form {
   display: grid;
@@ -733,7 +732,7 @@ a {
   color: var(--ink-2);
   background: var(--surface-2);
   border-radius: var(--r-sm);
-  padding: 10px 12px;
+  padding: 12px;
 }
 .live__privacy svg {
   flex: none;
@@ -759,7 +758,7 @@ a {
   font-family: var(--font-display);
   font-size: 1.75rem;
   letter-spacing: -0.025em;
-  font-weight: 700;
+  font-weight: 600;
   margin-bottom: 28px;
 }
 .steps {
@@ -791,7 +790,7 @@ a {
 }
 .step h3 {
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .step p {
   color: var(--ink-2);
@@ -905,7 +904,7 @@ a {
 }
 .ws__tools .btn {
   min-height: 42px;
-  padding: 0 14px;
+  padding: 0 16px;
 }
 .savestate {
   display: inline-flex;
@@ -1009,8 +1008,7 @@ a {
 }
 .panel__title {
   font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 .panel__lede {
   color: var(--ink-2);
@@ -1079,7 +1077,7 @@ a {
   position: relative;
   width: 180px;
   min-height: 76px;
-  padding: 11px 13px 12px;
+  padding: 12px;
   border-radius: var(--r-md);
   border: 1.5px solid var(--line-strong);
   background: var(--surface);
@@ -1105,7 +1103,7 @@ a {
 .cnode__status {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: 0.78rem;
   font-weight: 650;
   line-height: 1.2;
@@ -1257,8 +1255,7 @@ a {
 }
 .details__title {
   font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 .details__desc {
   color: var(--ink);
@@ -1295,8 +1292,8 @@ a {
 }
 .ev {
   display: grid;
-  gap: 2px;
-  padding: 10px 12px;
+  gap: 4px;
+  padding: 12px;
   border-radius: var(--r-sm);
   background: var(--surface-2);
   border-left: 3px solid;
@@ -1356,7 +1353,7 @@ a {
   align-items: flex-start;
   gap: 12px;
   text-align: left;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--surface);
@@ -1430,7 +1427,7 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
+  padding: 4px 12px;
   border-radius: 999px;
   font-size: 0.8125rem;
   font-weight: 650;
@@ -1601,8 +1598,8 @@ fieldset:not(:disabled) .option:hover {
 }
 
 .feedback {
-  margin-top: 22px;
-  padding: 20px 22px;
+  margin-top: 24px;
+  padding: 20px 24px;
   border-radius: var(--r-md);
   border: 1px solid;
   display: grid;
@@ -1618,8 +1615,7 @@ fieldset:not(:disabled) .option:hover {
 }
 .feedback__title {
   font-size: 1.1875rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 .feedback--ok .feedback__title {
   color: var(--moss-800);
@@ -1633,7 +1629,7 @@ fieldset:not(:disabled) .option:hover {
 .feedback__evidence {
   display: grid;
   gap: 2px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid var(--line);
@@ -1678,7 +1674,7 @@ fieldset:not(:disabled) .option:hover {
   margin-top: -8px;
 }
 .lesson__why {
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: var(--r-sm);
   background: var(--amber-50);
   border: 1px solid var(--amber-200);
@@ -1721,14 +1717,14 @@ fieldset:not(:disabled) .option:hover {
   overflow: hidden;
 }
 .worked h3 {
-  padding: 10px 16px;
+  padding: 12px 16px;
   font-size: 0.875rem;
   font-weight: 700;
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
 }
 .worked__body {
-  padding: 14px 16px;
+  padding: 16px;
   display: grid;
   gap: 6px;
   font-size: 1.0625rem;
@@ -1740,7 +1736,7 @@ fieldset:not(:disabled) .option:hover {
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 16px 18px;
+  padding: 16px 20px;
   border-radius: var(--r-md);
   background: var(--forest-900);
   color: #eef6f1;
@@ -1781,7 +1777,7 @@ fieldset:not(:disabled) .option:hover {
   margin-top: -12px;
 }
 .report__next {
-  padding: 18px 20px;
+  padding: 20px;
   border-radius: var(--r-md);
   background: var(--forest-900);
   color: #eef6f1;
@@ -1798,7 +1794,7 @@ fieldset:not(:disabled) .option:hover {
 }
 .report__block h3 {
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
   margin-bottom: 10px;
 }
 .changes {
@@ -1810,7 +1806,7 @@ fieldset:not(:disabled) .option:hover {
   grid-template-columns: auto 1fr;
   align-items: center;
   gap: 4px 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--paper);
@@ -1862,7 +1858,7 @@ fieldset:not(:disabled) .option:hover {
   gap: 8px;
   flex-wrap: wrap;
   min-height: 44px;
-  padding: 8px 10px 8px 12px;
+  padding: 8px 12px;
   border-radius: var(--r-sm);
   border: 1px solid var(--line);
   background: var(--surface);
@@ -1941,6 +1937,8 @@ fieldset:not(:disabled) .option:hover {
    Dialog
    ========================================================================== */
 .dialog {
+  /* Tailwind's preflight zeroes margins; a modal dialog centres itself with auto margins. */
+  margin: auto;
   border: 0;
   border-radius: var(--r-lg);
   padding: 24px;
@@ -1954,8 +1952,7 @@ fieldset:not(:disabled) .option:hover {
 }
 .dialog__title {
   font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 .dialog__body {
   margin-top: 6px;
@@ -2039,12 +2036,12 @@ fieldset:not(:disabled) .option:hover {
     gap: 16px;
   }
   .panel--map {
-    padding: 14px;
+    padding: 16px;
   }
   .qcard,
   .lesson,
   .report {
-    padding: 20px 18px;
+    padding: 20px 16px;
   }
   .qcard__prompt {
     font-size: 1.3125rem;
@@ -2084,12 +2081,12 @@ fieldset:not(:disabled) .option:hover {
     width: 100%;
   }
   .preview {
-    padding: 10px 8px 14px;
+    padding: 12px 8px 16px;
     border-radius: var(--r-lg);
   }
 
   .live {
-    padding: 18px 16px;
+    padding: 20px 16px;
   }
   .how {
     padding: 40px 16px 48px;
@@ -2102,7 +2099,7 @@ fieldset:not(:disabled) .option:hover {
     width: 100%;
   }
   .option {
-    padding: 12px 14px;
+    padding: 12px 16px;
     gap: 12px;
   }
   .option__tag {
@@ -2194,7 +2191,7 @@ fieldset:not(:disabled) .option:hover {
 
 .cnode--compact {
   width: 156px;
-  padding: 10px 11px 11px;
+  padding: 12px;
 }
 .cnode--compact .cnode__label {
   font-size: 0.875rem;

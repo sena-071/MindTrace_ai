@@ -3,7 +3,7 @@
 import { Check, Printer, X } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Concept, ConceptStatus, Session } from '@/lib/client/types';
-import { KIND_LABEL } from '@/lib/client/vocabulary';
+import { conceptLabel, evidenceDetail, KIND_LABEL } from '@/lib/client/vocabulary';
 import { MathText } from './MathText';
 import { Button, StatusChip } from './ui';
 
@@ -159,10 +159,10 @@ export function ReportView({
                 <div className="trace__body">
                   <p className="trace__meta">
                     <strong>{a.isCorrect ? 'Correct' : 'Not correct'}</strong>
-                    <span>Question {i + 1}</span>
+                    <span>{conceptLabel(session, a.conceptId)}</span>
                   </p>
                   <p className="trace__text">
-                    <MathText text={a.evidence} />
+                    <MathText text={evidenceDetail(session, a)} />
                   </p>
                 </div>
               </li>

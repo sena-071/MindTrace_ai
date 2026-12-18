@@ -50,17 +50,23 @@ Every screen shown is the real app calling the real local backend. The algebra l
 
 > "The lesson targets only the distributive property and shows the answers that led here."
 
-- Press **Try a new question**. Retest: *Expand 4(x + 3)*, choose **4x + 12**, submit, **Next question**.
-- Next distribution question (e.g. *5(x + 2)*): choose **5x + 10**, submit, continue.
-- Revisit of the goal: *Solve 2(x + 5) = 18*: choose **x = 4**, submit, continue through any
-  remaining question the server returns.
+- Press **Try a new question**. Retest *Expand 4(x + 3)*: choose **4x + 12**, **Submit answer**, **Next question**.
+- *Expand 5(x + 2)*: choose **5x + 10**, submit, **Next question**.
+- Back to the goal, *Solve 2(x + 5) = 18*: choose **x = 4**, submit, **Next question**.
+- Follow-up *Solve 4(x + 1) = 28*: choose **x = 6**, submit, **See your learning trace**.
+
+(Verified against the real backend on 2026-12-18: 6 answers, Distribution and Solving equations
+end as Mastered, Arithmetic and Inverse operations stay Not checked yet. If the backend's bank
+changes, follow whatever question it returns. The buttons always name the next step.)
 
 ### 1:55–2:25 The learning trace
 
 > "The report is built only from the answers in this session: every attempt in order, what changed,
-> and what still needs practice. There are no invented scores, and one good answer is not treated as mastery."
+> and what still needs practice. There are no invented scores, and one good answer is not treated as mastery.
+> It even says which concepts were never checked."
 
-- Point at **What changed**, the final map, and **Next step**.
+- Point at **What changed** (Distribution: first incorrect on the prerequisite check, then answered
+  correctly twice), the final map, **Still unassessed**, and **Next step**.
 
 ### 2:25–2:50 Live Groq lesson (only if confirmed available)
 

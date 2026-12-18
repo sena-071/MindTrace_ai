@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PendingFeedback } from '@/lib/client/storage';
 import type { Question, Session } from '@/lib/client/types';
-import { conceptLabel, KIND_LABEL } from '@/lib/client/vocabulary';
+import { conceptLabel, KIND_LABEL, statusSentence } from '@/lib/client/vocabulary';
 import { MathText } from './MathText';
 import { Button } from './ui';
 
@@ -101,6 +101,7 @@ export function QuestionCard({
   const questionNumber = submitted ? session.progress.answered : session.progress.answered + 1;
   const step = submitted ? nextStep(session, submitted) : null;
   const fb = submitted?.feedback;
+  const tells = submitted ? statusSentence(session, question.conceptId) : '';
 
   return (
     <article className="qcard" aria-labelledby="q-concept">
@@ -186,15 +187,15 @@ export function QuestionCard({
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
             <h3 id="fb-title" className="feedback__title" tabIndex={-1} ref={feedbackRef}>
-              {fb.isCorrect ? "That's right." : 'Not quite.'}
+              {fb.isCorrect ? 'That’s right' : 'Not quite'}
             </h3>
             <p className="feedback__text">
               <MathText text={fb.explanation} />
             </p>
-            {fb.evidence ? (
+            {tells ? (
               <p className="feedback__evidence">
                 <span className="feedback__evidence-label">What this tells us</span>
-                <MathText text={fb.evidence} />
+                {tells}
               </p>
             ) : null}
             {step.note ? <p className="feedback__next">{step.note}</p> : null}

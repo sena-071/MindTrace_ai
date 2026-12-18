@@ -25,7 +25,7 @@ import {
   type Direction,
 } from '@/lib/client/graph-layout';
 import type { Concept, ConceptStatus, Session } from '@/lib/client/types';
-import { attemptsFor, KIND_LABEL, STATUS_HINT, STATUS_LABEL } from '@/lib/client/vocabulary';
+import { attemptsFor, evidenceDetail, KIND_LABEL, STATUS_HINT, STATUS_LABEL } from '@/lib/client/vocabulary';
 import { MathText } from './MathText';
 import { StatusChip, StatusIcon } from './ui';
 
@@ -374,7 +374,7 @@ export function ConceptDetails({
                   <span className="ev__kind">{KIND_LABEL[a.kind]}</span>
                 </span>
                 <span className="ev__text">
-                  <MathText text={a.evidence} />
+                  <MathText text={evidenceDetail(session, a)} />
                 </span>
               </li>
             ))}
