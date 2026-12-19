@@ -4,7 +4,9 @@
  * server returned; never pasted lesson text or access codes.
  */
 import { localHistory } from './demo';
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
+import { useLocale } from './i18n';
+import { localizeHistory } from './sample-l10n';
 import type { Attempt, Lesson, Mode, Session } from './types';
 
 export type HistoryLesson = {
@@ -120,7 +122,7 @@ export function clearHistoryCopy() {
   set(EMPTY);
 }
 
-export function useHistory(): HistoryState {
+function useRawHistory(): HistoryState {
   return useSyncExternalStore(
     (f) => {
       listeners.add(f);
@@ -128,6 +130,16 @@ export function useHistory(): HistoryState {
     },
     load,
     () => EMPTY,
+  );
+}
+
+/** Saved lessons, with the built-in sample shown in the interface language. */
+export function useHistory(): HistoryState {
+  const raw = useRawHistory();
+  const locale = useLocale();
+  return useMemo(
+    () => (locale === 'en' ? raw : { ...raw, lessons: raw.lessons.map((h) => localizeHistory(h, locale)) }),
+    [raw, locale],
   );
 }
 

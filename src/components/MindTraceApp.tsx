@@ -1,7 +1,7 @@
 'use client';
 
 import { MotionConfig } from 'motion/react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as api from '@/lib/client/api';
 import { ApiError } from '@/lib/client/api';
 import { startDemo, stepDemo } from '@/lib/client/demo';
@@ -12,6 +12,7 @@ import { clearRuns } from '@/lib/client/practice-run';
 import { isOffline, startPwa } from '@/lib/client/pwa';
 import { clearQueued, loadQueued, saveQueued, type QueuedStep } from '@/lib/client/queue';
 import { navigate, useRoute } from '@/lib/client/route';
+import { localizePending, localizeSession } from '@/lib/client/sample-l10n';
 import { clearProgress, loadProgress, saveProgress, type PendingFeedback } from '@/lib/client/storage';
 import type { Session } from '@/lib/client/types';
 import { AppShell } from './AppShell';
@@ -281,9 +282,14 @@ export function MindTraceApp() {
     setSaved(null);
   }, []);
 
+  // What the learner reads: the built-in sample follows the interface language. Actions and
+  // storage keep using the server's session as sent.
+  const shown = useMemo(() => localizeSession(session, t.locale), [session, t.locale]);
+  const shownPending = useMemo(() => localizePending(pending, session, t.locale), [pending, session, t.locale]);
+
   const app: AppApi = {
-    session,
-    pending,
+    session: shown,
+    pending: shownPending,
     saved,
     busy,
     actionError,
@@ -308,7 +314,7 @@ export function MindTraceApp() {
     content = (
       <Landing
         status={status}
-        resumable={session}
+        resumable={shown}
         sampleBusy={sampleBusy}
         sampleError={sampleError}
         onStartSample={() => void startSample()}
@@ -337,7 +343,7 @@ export function MindTraceApp() {
         <SettingsView app={app} />
       );
     content = (
-      <AppShell route={route} session={session}>
+      <AppShell route={route} session={shown}>
         {view}
       </AppShell>
     );

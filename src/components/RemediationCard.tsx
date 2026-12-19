@@ -1,5 +1,6 @@
 'use client';
 
+import { motion, useReducedMotion } from 'motion/react';
 import { BookOpen, Lightbulb, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { Remediation, Session } from '@/lib/client/types';
@@ -88,6 +89,7 @@ export function RemediationCard({
 
       <section className="worked" aria-labelledby="worked-title">
         <h3 id="worked-title">{t.lesson.worked}</h3>
+        <Distribute text={remediation.workedExample} label={t.lesson.distribute} />
         <div className="worked__body">
           {remediation.workedExample
             .split('\n')
@@ -120,5 +122,57 @@ export function RemediationCard({
         <span className="hint">{waitingForNetwork ? t.lesson.offlineHint : t.lesson.hint(label)}</span>
       </div>
     </article>
+  );
+}
+
+const CELL = 40;
+
+/**
+ * For a distribution example ("2(x + 5) = 2 × x + 2 × 5 = 2x + 10"), the outside factor is
+ * drawn reaching both terms inside the parentheses, then the expanded result appears.
+ */
+function Distribute({ text, label }: { text: string; label: string }) {
+  const reduce = useReducedMotion();
+  const m = /(\d+)\s*\(\s*([a-z])\s*\+\s*(\d+)\s*\)\s*=\s*\1\s*×\s*\2/i.exec(text);
+  if (!m) return null;
+  const [, a, v, b] = m;
+  const cells = [a, '(', v, '+', b, ')'];
+  const cx = (i: number) => i * CELL + CELL / 2;
+  const arc = (to: number) => `M ${cx(0)} 34 C ${cx(0)} 4, ${cx(to)} 4, ${cx(to)} 34`;
+  const ease = [0.22, 1, 0.36, 1] as const;
+  return (
+    <figure className="dist" dir="ltr" aria-label={label}>
+      <svg className="dist__arcs" width={CELL * cells.length} height={40} viewBox={`0 0 ${CELL * cells.length} 40`} aria-hidden="true">
+        {[2, 4].map((to, i) => (
+          <motion.path
+            key={to}
+            d={arc(to)}
+            fill="none"
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            className={`dist__arc dist__arc--${i}`}
+            initial={reduce ? false : { pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 0.55, delay: 0.25 + i * 0.45, ease }}
+          />
+        ))}
+      </svg>
+      <div className="dist__row" aria-hidden="true">
+        {cells.map((c, i) => (
+          <span key={i} className={`dist__cell${i === 0 ? ' dist__cell--factor' : i === 2 || i === 4 ? ' dist__cell--term' : ''}`}>
+            {c}
+          </span>
+        ))}
+      </div>
+      <motion.p
+        className="dist__out math"
+        initial={reduce ? false : { opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 1.25, ease }}
+      >
+        = <b>{a}</b> × {v} + <b>{a}</b> × {b} = {a}
+        {v} + {Number(a) * Number(b)}
+      </motion.p>
+    </figure>
   );
 }

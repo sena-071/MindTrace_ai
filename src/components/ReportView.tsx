@@ -1,14 +1,14 @@
 'use client';
 
-import { Check, Printer, X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { BookOpen, Check, Printer, X } from 'lucide-react';
+import { Fragment, useEffect, useRef } from 'react';
 import type { Concept, ConceptStatus, Session } from '@/lib/client/types';
 import { useT } from '@/lib/client/i18n';
 import { conceptLabel, evidenceDetail } from '@/lib/client/vocabulary';
 
 type Translator = ReturnType<typeof useT>;
 import { MathText } from './MathText';
-import { Button, StatusChip, StatusIcon } from './ui';
+import { Button, StatusChip } from './ui';
 
 type Change = { concept: Concept; text: string };
 
@@ -43,6 +43,22 @@ function recommendation(t: Translator, session: Session): string {
   return t.report.recNone;
 }
 
+/** What happened back at the goal, from the goal's own answers after the gap work. */
+function transfer(t: Translator, session: Session): string | null {
+  const goalId = session.lesson.targetConceptId;
+  const goal = session.lesson.concepts.find((c) => c.id === goalId);
+  if (!goal) return null;
+  const own = session.attempts.filter((a) => a.conceptId === goalId);
+  const workedOnGap = session.attempts.some((a) => a.conceptId !== goalId);
+  if (!workedOnGap) return null;
+  const firstOther = session.attempts.findIndex((a) => a.conceptId !== goalId);
+  const after = session.attempts.slice(firstOther).filter((a) => a.conceptId === goalId);
+  if (!after.length) return t.report.transferNone(goal.label);
+  if (goal.status === 'mastered') return t.report.transferMastered(goal.label);
+  if (own.some((a) => a.isCorrect)) return t.report.transferLearning(goal.label);
+  return t.report.transferMissed(goal.label);
+}
+
 export function ReportView({
   session,
   onSelectConcept,
@@ -64,6 +80,7 @@ export function ReportView({
 
   const { concepts } = session.lesson;
   const changes = changesFrom(t, session);
+  const transferText = transfer(t, session);
   const groups: { title: string; statuses: ConceptStatus[] }[] = [
     { title: t.report.gMastered, statuses: ['mastered'] },
     { title: t.report.gPractice, statuses: ['suspected_gap', 'learning'] },
@@ -79,27 +96,44 @@ export function ReportView({
         <p className="report__summary">
           {t.report.summary(session.progress.answered, session.progress.mastered, session.progress.total)}
         </p>
-        <div className="report__meter" aria-hidden="true">
-          <p className="report__figure">
-            <span className="report__big">{t.num(session.progress.mastered)}</span>
-            <span className="report__of">{t.report.ofMastered(session.progress.total)}</span>
-          </p>
-          <div className="report__bar">
-            {concepts.map((c) => (
-              <span key={c.id} className={`report__seg report__seg--${c.status}`} title={`${c.label}: ${t.status[c.status]}`} />
-            ))}
-          </div>
-          <ul className="report__tally">
-            {(['mastered', 'learning', 'suspected_gap', 'unassessed'] as ConceptStatus[]).map((st) => (
-              <li key={st} className={`report__tally-item report__tally-item--${st}`}>
-                <StatusIcon status={st} size={14} />
-                {t.status[st]}
-                <strong>{concepts.filter((c) => c.status === st).length}</strong>
-              </li>
-            ))}
-          </ul>
+        <div className="report__ba">
+          <h3 className="report__ba-title">{t.report.beforeAfter}</h3>
+          <table className="ba">
+            <thead>
+              <tr>
+                <th scope="col" className="sr-only">
+                  {t.report.concept}
+                </th>
+                <th scope="col">{t.report.before}</th>
+                <th scope="col">{t.report.after}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {concepts.map((c) => (
+                <tr key={c.id}>
+                  <th scope="row" dir="auto">
+                    {c.label}
+                    {c.id === session.lesson.targetConceptId ? <span className="ba__goal"> · {t.map.goal}</span> : null}
+                  </th>
+                  <td>
+                    <StatusChip status="unassessed" size="sm" />
+                  </td>
+                  <td>
+                    <StatusChip status={c.status} size="sm" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </header>
+
+      {transferText ? (
+        <section className="report__block report__transfer" aria-labelledby="transfer-title">
+          <h3 id="transfer-title">{t.report.transferTitle}</h3>
+          <p>{transferText}</p>
+        </section>
+      ) : null}
 
       <section className="report__next" aria-labelledby="next-title">
         <h3 id="next-title">{t.report.next}</h3>
@@ -151,27 +185,47 @@ export function ReportView({
       </section>
 
       <section className="report__block" aria-labelledby="trace-title">
-        <h3 id="trace-title">{t.report.trace}</h3>
+        <h3 id="trace-title">{t.report.timeline}</h3>
         {session.attempts.length === 0 ? (
           <p className="muted">{t.report.traceNone}</p>
         ) : (
           <ol className="trace">
-            {session.attempts.map((a, i) => (
-              <li key={`${a.questionId}-${i}`} className={`trace__item ${a.isCorrect ? 'is-ok' : 'is-miss'}`}>
-                <span className="trace__mark" aria-hidden="true">
-                  {a.isCorrect ? <Check size={14} /> : <X size={14} />}
-                </span>
-                <div className="trace__body">
-                  <p className="trace__meta">
-                    <strong>{a.isCorrect ? t.common.correct : t.common.notCorrect}</strong>
-                    <span dir="auto">{conceptLabel(session, a.conceptId)}</span>
-                  </p>
-                  <p className="trace__text">
-                    <MathText text={evidenceDetail(session, a)} />
-                  </p>
-                </div>
-              </li>
-            ))}
+            {session.attempts.map((a, i) => {
+              const next = session.attempts[i + 1];
+              // The engine teaches a mini-lesson between a miss and the retests on that concept.
+              const lessonAfter = !a.isCorrect && next?.kind === 'retest' && next.conceptId === a.conceptId;
+              return (
+                <Fragment key={`${a.questionId}-${i}`}>
+                  <li className={`trace__item ${a.isCorrect ? 'is-ok' : 'is-miss'}`}>
+                    <span className="trace__mark" aria-hidden="true">
+                      {a.isCorrect ? <Check size={14} /> : <X size={14} />}
+                    </span>
+                    <div className="trace__body">
+                      <p className="trace__meta">
+                        <strong>{a.isCorrect ? t.common.correct : t.common.notCorrect}</strong>
+                        <span dir="auto">{conceptLabel(session, a.conceptId)}</span>
+                        <span className={`kindtag kindtag--${a.kind}`}>{t.kind[a.kind]}</span>
+                      </p>
+                      <p className="trace__text">
+                        <MathText text={evidenceDetail(session, a)} />
+                      </p>
+                    </div>
+                  </li>
+                  {lessonAfter ? (
+                    <li className="trace__item is-lesson">
+                      <span className="trace__mark" aria-hidden="true">
+                        <BookOpen size={14} />
+                      </span>
+                      <div className="trace__body">
+                        <p className="trace__meta">
+                          <strong dir="auto">{t.report.lessonMarker(conceptLabel(session, a.conceptId))}</strong>
+                        </p>
+                      </div>
+                    </li>
+                  ) : null}
+                </Fragment>
+              );
+            })}
           </ol>
         )}
       </section>

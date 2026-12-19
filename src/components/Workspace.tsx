@@ -98,11 +98,6 @@ export function Workspace({
               </li>
             ))}
           </ol>
-          <div className="mastery" aria-hidden="true">
-            {session.lesson.concepts.map((c) => (
-              <span key={c.id} className={`mastery__seg mastery__seg--${c.status}`} title={`${c.label}: ${t.status[c.status]}`} />
-            ))}
-          </div>
           <dl className="counts">
             <div>
               <dt>{t.ws.answered}</dt>
@@ -201,7 +196,11 @@ export function Workspace({
                 {session.lesson.summary}
               </p>
             ) : null}
-            {session.mode === 'live' ? <p className="panel__caveat">{t.ws.liveCaveat}</p> : null}
+            {session.mode === 'live' ? (
+              <p className="panel__caveat">
+                {t.ws.liveCaveat} {t.locale !== 'en' ? t.ws.liveLang : null}
+              </p>
+            ) : null}
           </div>
           <LearningMap session={session} focusId={complete ? null : focusId} selectedId={selectedId} onSelect={select} />
           <ConceptDetails session={session} conceptId={selectedId} focusId={complete ? null : focusId} onSelect={select} />

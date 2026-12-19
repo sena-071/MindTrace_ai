@@ -139,6 +139,7 @@ export function AppShell({ route, session, children }: { route: Route; session: 
           <NavItems route={route} pill="side-pill" />
         </nav>
         <LessonMini session={session} />
+        <MilestoneToast earned={earned} />
         <div className="side__foot">
           <div className="side__row">
             <ConnectionLine />
@@ -211,8 +212,6 @@ export function AppShell({ route, session, children }: { route: Route; session: 
       <main id="main" className="app__main" tabIndex={-1}>
         {children}
       </main>
-
-      <MilestoneToast earned={earned} />
 
       <nav className="tabs" aria-label={t.nav.label}>
         <NavItems route={route} pill="tab-pill" compact />

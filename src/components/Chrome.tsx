@@ -1,7 +1,7 @@
 'use client';
 
-import { Check, CloudOff, Download, Wifi, X } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Check, CloudOff, Download, Wifi } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { LOCALES, setLocale, useT } from '@/lib/client/i18n';
 import { useInstallPrompt, useOnline } from '@/lib/client/pwa';
@@ -123,7 +123,6 @@ export function OfflineCapabilities() {
 /** A short announcement when the connection drops or returns. */
 export function ConnectionToast() {
   const t = useT();
-  const reduce = useReducedMotion();
   const [toast, setToast] = useState<'offline' | 'online' | null>(null);
 
   useEffect(() => {
@@ -144,27 +143,11 @@ export function ConnectionToast() {
     };
   }, []);
 
+  // The connection badge is the one visible indicator; changes are announced to screen readers.
   return (
-    <div className="toastzone" role="status" aria-live="polite">
-      <AnimatePresence>
-        {toast ? (
-          <motion.div
-            key={toast}
-            className={`toast toast--${toast}`}
-            initial={reduce ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? undefined : { opacity: 0, y: 8 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {toast === 'offline' ? <CloudOff size={18} aria-hidden="true" /> : <Wifi size={18} aria-hidden="true" />}
-            <span>{toast === 'offline' ? t.net.offlineTitle : t.net.backOnline}</span>
-            <button type="button" className="toast__close" aria-label={t.common.dismiss} onClick={() => setToast(null)}>
-              <X size={16} aria-hidden="true" />
-            </button>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </div>
+    <p className="sr-only" role="status" aria-live="polite">
+      {toast === 'offline' ? t.net.offlineTitle : toast === 'online' ? t.net.backOnline : ''}
+    </p>
   );
 }
 

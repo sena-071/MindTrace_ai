@@ -8,7 +8,7 @@ import type { Question, Session } from '@/lib/client/types';
 import { useT, type Messages } from '@/lib/client/i18n';
 import { conceptLabel } from '@/lib/client/vocabulary';
 import { MathText } from './MathText';
-import { Button } from './ui';
+import { Button, StatusIcon } from './ui';
 
 const KIND_ICON = {
   diagnostic: CircleHelp,
@@ -92,8 +92,6 @@ export function QuestionCard({
   const questionNumber = submitted ? session.progress.answered : session.progress.answered + 1;
   const step = submitted ? nextStep(t, session, submitted) : null;
   const fb = submitted?.feedback;
-  const shownConcept = session.lesson.concepts.find((c) => c.id === question.conceptId);
-  const tells = submitted && shownConcept ? t.tells(shownConcept.label, shownConcept.status) : '';
 
   return (
     <article className="qcard" aria-labelledby="q-concept">
@@ -192,15 +190,24 @@ export function QuestionCard({
               </span>
               {fb.isCorrect ? t.q.right : t.q.notQuite}
             </h3>
+            {!fb.isCorrect ? (
+              <p className="feedback__answer">
+                <span className="feedback__answer-label">{t.q.correctAnswer}</span>
+                <MathText text={question.options.find((o) => o.id === fb.correctOptionId)?.text ?? ''} />
+              </p>
+            ) : null}
             <p className="feedback__text" dir="auto">
               <MathText text={fb.explanation} />
             </p>
-            {tells ? (
-              <p className="feedback__evidence">
-                <span className="feedback__evidence-label">{t.q.tellsLabel}</span>
-                {tells}
-              </p>
-            ) : null}
+            {(() => {
+              const c = session.lesson.concepts.find((x) => x.id === question.conceptId);
+              return c ? (
+                <p className="feedback__map">
+                  <StatusIcon status={c.status} size={15} />
+                  {t.q.mapChange(c.label, t.status[c.status])}
+                </p>
+              ) : null;
+            })()}
             {step.note ? <p className="feedback__next">{step.note}</p> : null}
             <div className="qcard__actions">
               <Button onClick={onContinue}>
