@@ -1,4 +1,4 @@
-import "server-only";
+// Pure scoring rules shared with the bundled algebra demo. No server dependencies.
 import type { Attempt, ConceptStatus, Feedback, Mode, Question, Session } from "../contracts.ts";
 import type { Bank } from "./bank.ts";
 import { ApiFailure } from "./errors.ts";
@@ -36,7 +36,7 @@ function status(s: State, id: string): ConceptStatus {
   const attempts = history(s, id);
   if (!attempts.length) return "unassessed";
   const latest = attempts.at(-1)!;
-  if (latest.isCorrect && attempts.at(-2)?.isCorrect) return "mastered";
+  if (latest.isCorrect && attempts.at(-2)?.isCorrect && latest.questionId !== attempts.at(-2)?.questionId) return "mastered";
   if (!latest.isCorrect && id !== s.bank.targetConceptId) return "suspected_gap";
   return "learning";
 }
@@ -137,4 +137,20 @@ export function present(s: State, sessionToken: string, feedback: Feedback | nul
       ?? concepts.find(c => c.status === "suspected_gap")?.id ?? null,
     progress: { answered: s.attempts.length, mastered: concepts.filter(c => c.status === "mastered").length, total: concepts.length },
   };
+}
+
+/** Regrade every local choice, including each transition out of a mini-lesson. */
+export function replayDemo(state: State, actions: string[], token = ""): Session {
+  if (state.mode !== "sample") throw new Error("Expected a sample lesson");
+  let feedback: Feedback | null = null;
+  for (const action of actions) {
+    if (action === "next") {
+      resume(state);
+      feedback = null;
+    } else {
+      if (state.stage !== "question") throw new Error("Expected an active question");
+      feedback = grade(state, current(state).question.id, action);
+    }
+  }
+  return present(state, token, feedback);
 }

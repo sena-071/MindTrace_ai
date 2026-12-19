@@ -1,4 +1,3 @@
-import "server-only";
 
 export class ApiFailure extends Error {
   status: number;
