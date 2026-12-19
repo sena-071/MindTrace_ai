@@ -2,7 +2,7 @@
  * Milestones and the day streak. Every milestone is earned from recorded answers (the
  * current lesson, saved history and practice runs on this device), never from time spent.
  */
-import { useSyncExternalStore } from 'react';
+import * as React from 'react';
 import type { HistoryLesson } from './history';
 import type { RunSummary } from './practice-run';
 import type { Attempt, Session } from './types';
@@ -72,7 +72,7 @@ export function bumpProgress() {
 }
 
 export function useProgressTick(): number {
-  return useSyncExternalStore(
+  return React.useSyncExternalStore(
     (f) => {
       listeners.add(f);
       const onStorage = () => {

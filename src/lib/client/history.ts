@@ -11,6 +11,7 @@ import type { Attempt, Lesson, Mode, Session } from './types';
 
 export type HistoryLesson = {
   id: string;
+  localOnly?: boolean;
   startedAt: string;
   updatedAt: string;
   mode: Mode;
@@ -66,7 +67,7 @@ function includeLocal(next: HistoryState): HistoryState {
   const lessons = new Map(next.lessons.map(h => [h.id, h]));
   for (const row of localHistory()) {
     const cloud = lessons.get(row.id);
-    if (!cloud || cloud.attempts.length <= row.attempts.length) lessons.set(row.id, row);
+    if (!cloud || cloud.attempts.length < row.attempts.length || (cloud.attempts.length === row.attempts.length && (cloud.localOnly || cloud.stage === 'remediation'))) lessons.set(row.id, row);
   }
   return { ...next, lessons: [...lessons.values()].sort((a,b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0,25) };
 }

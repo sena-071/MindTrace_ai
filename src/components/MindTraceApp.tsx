@@ -246,8 +246,11 @@ export function MindTraceApp() {
 
   // Saved history refreshes when the connection returns.
   useEffect(() => {
-    const onOnline = () => void refreshHistory();
-    const synced = () => void refreshHistory();
+    const onOnline = () => {
+      void refreshHistory();
+      api.getStatus().then(data => setStatus({ kind: 'ok', data })).catch(() => {});
+    };
+    const synced = () => { refreshLocalHistory(); void refreshHistory(); };
     window.addEventListener('online', onOnline);
     window.addEventListener('mindtrace:synced', synced);
     return () => {

@@ -380,6 +380,7 @@ function HistoryRow({ h }: { h: HistoryLesson }) {
             <span className={`modetag modetag--${h.mode}`}>{t.app.modeShort[h.mode] ?? h.mode}</span>
             <span>{t.app.stage[h.stage] ?? h.stage}</span>
             <span>{t.app.updated(formatDate(t, h.updatedAt))}</span>
+            {h.localOnly ? <span>{t.app.waitingSync}</span> : null}
           </span>
         </span>
         <span className="lrow__stats">
@@ -792,7 +793,7 @@ export function ProgressView({ app }: { app: AppApi }) {
   const { session } = app;
   const { history, runs, earned, streak } = useJourney(session);
   const [syncing, setSyncing] = useState(false);
-  const unsynced = runs.some((r) => !r.synced);
+  const unsynced = runs.some((r) => !r.synced) || history.lessons.some(h => h.localOnly);
 
   useEffect(() => {
     void refreshHistory();

@@ -18,7 +18,7 @@ Open [localhost:3000](http://localhost:3000). The sample works without a databas
 
 ## Try the sample
 
-Choose **Try the algebra demo**. The prebuilt lesson uses four concepts and a private, curated bank.
+Choose **Try the algebra demo**. The prebuilt lesson uses four concepts and a bundled, curated bank.
 
 1. Choose **x = 16** for the opening question. Check the prerequisite.
 2. Choose **3x + 2**. Open the distribution mini-lesson.
@@ -30,9 +30,9 @@ A different choice can change the path. For example, a correct distribution prob
 
 ## Offline practice
 
-Visit [MindTrace AI](https://mindtrace-ai-ruddy.vercel.app) once online and open [offline practice](https://mindtrace-ai-ruddy.vercel.app/offline). Let the page finish loading in a browser with service workers and site storage enabled. English, French and Arabic practice use a separate public algebra bank. The main online experience remains in English. Groq generation requires connectivity.
+Open [MindTrace AI](https://mindtrace-ai-ruddy.vercel.app) online first with service workers and site storage enabled. Wait for offline readiness in Settings. The same address and diagnostic work offline. English, French and Arabic are bundled. A first uncached visit needs connectivity. Groq lessons keep their generated language and need a connection for generation and grading.
 
-The service worker caches only the practice screen, its styles and scripts. A root navigation that fails offline opens practice. The device saves choices per browser profile and lesson ID. Return to the same browser and open the app online to sync. The queue retries when connectivity returns and while a page is open. Clearing site data removes unsynced choices and the identity used to access previous history. A shared browser profile is one learner.
+The worker caches public pages and assets only. The algebra demo and the separate practice bank store choices per browser profile and lesson ID. The app retries pending uploads while open and on reconnect. The server replays choices before saving. Clearing site data removes unsynced choices and access to previous cloud history. A shared browser profile is one learner.
 
 ## Live configuration
 
@@ -48,13 +48,13 @@ Create a private `.env.local` only if you do not have one. Use [.env.example](.e
 
 Restart after changing settings. Development allows live generation without a code. Production requires all four settings for live generation. The status endpoint checks configuration only. A provider outage or quota limit can still interrupt a request. Rotate any credential previously exposed in a screenshot.
 
-**Sample demo • prebuilt lesson** uses the application server. **Groq-generated lesson** sends the submitted material to GroqCloud. Avoid personal or sensitive material. The browser saves session progress locally. If configured, Neon stores the public knowledge map, assessment evidence, progress and timestamps. Generated content can reflect the topic. The database excludes the original input field, bank, answer keys, session tokens and credentials.
+**Sample demo • prebuilt lesson** runs on the device. **Groq-generated lesson** sends the submitted material to GroqCloud. Avoid personal or sensitive material. The browser saves session progress locally. If configured, Neon stores the public knowledge map, assessment evidence, progress and timestamps. Generated content can reflect the topic. The database excludes the original input field, bank, answer keys, session tokens and credentials.
 
 ## Neon
 
 Run `npm.cmd run db:migrate` once per database before serving traffic. The migration needs permission to create a schema and restricted role. Subsequent runs verify the migration checksum. The runtime sets the restricted role and hashed learner identifier inside each transaction. PostgreSQL row-level security checks every read and write. Keep production secrets separate from previews.
 
-History is scoped by a signed 90-day HttpOnly cookie. There is no account recovery or cross-device identity. Use a separate browser profile on shared devices. Rotating the session secret invalidates the cookie. Existing rows remain in Neon until deleted by an administrator. If Neon is unavailable, online practice continues with encrypted tokens. The next successful state change saves the whole session. A final failed online save has no automatic retry. Offline practice has a persistent retry queue. Duplicate writes cannot increase the attempt count.
+History is scoped by a signed 90-day HttpOnly cookie. There is no account recovery or cross-device identity. Use a separate browser profile on shared devices. Rotating the session secret invalidates the cookie. Existing rows remain in Neon until deleted by an administrator. If Neon is unavailable, online practice continues with encrypted tokens. The next successful state change saves the whole session. A failed final Groq history write has no automatic retry. Both curated banks have a persistent retry queue. Duplicate writes cannot increase the attempt count.
 
 Run `node --env-file=.env.local tests/database.mjs` against a running production build with the same database and session secret. The integration test uses two fresh profiles and removes their records.
 

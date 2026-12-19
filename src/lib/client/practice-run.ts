@@ -179,7 +179,7 @@ export function allRuns(): RunSummary[] {
 export function clearRuns() {
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith('mindtrace.offline.v1.') && !key.endsWith('.active')) localStorage.removeItem(key);
+      if (key.startsWith('mindtrace.offline.v1.' + profile() + '.')) localStorage.removeItem(key);
     }
   } catch {
     /* nothing stored */

@@ -54,12 +54,12 @@ export function stepDemo(current: LocalSession, action: string, language: string
 
 export function localHistory(): HistoryLesson[] {
   try {
-    return (records(profile(), bank) as Row[]).flatMap(row => {
+    return (records(profile(), bank) as Row[]).slice(0, 25).flatMap(row => {
       try {
         if (row.base && row.saved === row.actions.length) return [];
         const { lesson, stage, attempts, progress, suspectedGapId } = project(row);
         return [{ id: row.id, mode: 'sample' as const, startedAt: row.started, updatedAt: row.updated ?? row.started,
-          lesson, stage, attempts, progress, suspectedGapId }];
+          lesson, stage, attempts, progress, suspectedGapId, localOnly: row.saved !== row.actions.length }];
       } catch { return []; }
     });
   } catch { return []; }
