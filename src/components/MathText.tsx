@@ -26,17 +26,18 @@ export function MathText({ text }: { text: string }) {
   }
   if (last < text.length) parts.push({ text: text.slice(last), math: false });
 
+  // dir="auto": lesson text keeps its own direction inside an Arabic page.
   return (
-    <>
+    <span dir="auto" className="content">
       {parts.map((p, i) =>
         p.math ? (
-          <span key={i} className="math">
+          <span key={i} className="math" dir="ltr">
             {p.text.replace(/\*/g, '×').replace(/(?<=\s|^)-(?=\s)/g, '−')}
           </span>
         ) : (
           <Fragment key={i}>{p.text}</Fragment>
         ),
       )}
-    </>
+    </span>
   );
 }

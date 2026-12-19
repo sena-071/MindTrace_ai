@@ -10,9 +10,9 @@ import {
 } from 'lucide-react';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 import type { ConceptStatus } from '@/lib/client/types';
-import { STATUS_LABEL } from '@/lib/client/vocabulary';
+import { useT } from '@/lib/client/i18n';
 
-type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'on-dark';
+type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'on-dark' | 'lavender';
 
 export function Button({
   variant = 'primary',
@@ -65,10 +65,11 @@ export function StatusIcon({ status, ...props }: { status: ConceptStatus } & Luc
 }
 
 export function StatusChip({ status, size = 'md' }: { status: ConceptStatus; size?: 'sm' | 'md' }) {
+  const t = useT();
   return (
     <span className={`chip chip--${status} chip--${size}`}>
       <StatusIcon status={status} size={size === 'sm' ? 14 : 16} />
-      {STATUS_LABEL[status]}
+      {t.status[status]}
     </span>
   );
 }

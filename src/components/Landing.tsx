@@ -1,31 +1,34 @@
 'use client';
 
-import { FileText, KeyRound, ShieldCheck, X } from 'lucide-react';
+import { Crosshair, FileText, HardDrive, KeyRound, ShieldCheck, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError, type StatusResponse } from '@/lib/client/api';
-import type { Session } from '@/lib/client/types';
-import { phaseLabel } from '@/lib/client/vocabulary';
+import type { ConceptStatus, Session } from '@/lib/client/types';
+import { errorText, useT } from '@/lib/client/i18n';
+import { useOnline } from '@/lib/client/pwa';
+import { phaseOf } from '@/lib/client/vocabulary';
 import { Wordmark } from './BrandMark';
+import { InstallButton, LanguageSwitcher, NetworkBadge, OfflineCapabilities } from './Chrome';
 import { PreviewMap } from './PreviewMap';
-import { Button, Notice, Spinner } from './ui';
+import { MasteryRing, SpotlightLayer } from './fx';
+import { MathText } from './MathText';
+import { Button, Notice, Spinner, StatusIcon } from './ui';
 
 export type LiveStatus = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: StatusResponse };
 
 const MIN_CHARS = 10;
 const MAX_CHARS = 6000;
 
-const EXAMPLE_PASSAGE = `Adding fractions with unlike denominators
+// The ring beside the hero preview mirrors the preview map's example states.
+const HERO_RING = [
+  { id: 'arithmetic', label: 'Arithmetic', status: 'mastered' as const },
+  { id: 'distribution', label: 'Distribution', status: 'suspected_gap' as const },
+  { id: 'inverse', label: 'Inverse operations', status: 'mastered' as const },
+  { id: 'solving', label: 'Solving equations', status: 'learning' as const },
+];
 
-To add 1/3 + 1/4, the pieces have to be the same size first. Find a common denominator: a number that both 3 and 4 divide into, such as 12.
-
-Rewrite each fraction as an equivalent fraction. 1/3 = 4/12 because the top and bottom were both multiplied by 4. 1/4 = 3/12 because both were multiplied by 3. Equivalent fractions name the same amount.
-
-Now the pieces match, so add the numerators: 4/12 + 3/12 = 7/12. The denominator stays 12, because the size of each piece has not changed.
-
-A common mistake is adding straight across, as in 1/3 + 1/4 = 2/7. It usually means the idea that the denominator describes the size of the pieces is not yet secure.`;
-
-function LivePanel({
+export function LivePanel({
   status,
   onAnalyze,
   onTrySample,
@@ -36,6 +39,8 @@ function LivePanel({
   onTrySample: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
+  const online = useOnline();
   const ids = useId();
   const [text, setText] = useState('');
   const [code, setCode] = useState('');
@@ -58,12 +63,12 @@ function LivePanel({
     if (busy) return;
     setError(null);
     if (count < MIN_CHARS) {
-      setFieldError(`Paste at least ${MIN_CHARS} characters of lesson text.`);
+      setFieldError(t.live.tooShort(MIN_CHARS));
       textRef.current?.focus();
       return;
     }
     if (count > MAX_CHARS) {
-      setFieldError(`Shorten the text to ${MAX_CHARS.toLocaleString('en-US')} characters or fewer.`);
+      setFieldError(t.live.tooLong(t.num(MAX_CHARS)));
       textRef.current?.focus();
       return;
     }
@@ -76,7 +81,7 @@ function LivePanel({
     try {
       await onAnalyze(text.trim(), submittedCode, controller.signal);
     } catch (e) {
-      const err = e instanceof ApiError ? e : new ApiError('UNKNOWN', 'Something went wrong. Try again.');
+      const err = e instanceof ApiError ? e : new ApiError('UNKNOWN', t.common.unknownError);
       if (err.code !== 'CANCELLED') {
         setError(err);
         if (/ACCESS_CODE/i.test(err.code)) setNeedCode(true);
@@ -90,36 +95,52 @@ function LivePanel({
   if (status.kind === 'loading') {
     return (
       <div className="live live--status" role="status">
-        <Spinner /> Checking whether live analysis is available…
+        <Spinner /> {t.live.checking}
       </div>
     );
   }
 
   const unavailable = status.kind === 'error' || (status.kind === 'ok' && !status.data.liveAvailable);
+  const closeButton = (
+    <button type="button" className="iconbtn" onClick={onClose} aria-label={t.live.close}>
+      <X size={18} aria-hidden="true" />
+    </button>
+  );
+
+  if (!online) {
+    return (
+      <section className="live" aria-labelledby={`${ids}-title`}>
+        <div className="live__head">
+          <h2 id={`${ids}-title`} className="live__title">
+            {t.live.title}
+          </h2>
+          {closeButton}
+        </div>
+        <Notice tone="info" title={t.net.offlineTitle}>
+          {t.live.offline}
+        </Notice>
+        <OfflineCapabilities />
+      </section>
+    );
+  }
 
   return (
     <section className="live" aria-labelledby={`${ids}-title`}>
       <div className="live__head">
         <h2 id={`${ids}-title`} className="live__title">
-          Analyze my lesson
+          {t.live.title}
         </h2>
-        <button type="button" className="iconbtn" onClick={onClose} aria-label="Close and show the example map">
-          <X size={18} aria-hidden="true" />
-        </button>
+        {closeButton}
       </div>
 
       {unavailable ? (
         <Notice
           tone="info"
-          title={
-            status.kind === 'error'
-              ? "Couldn't check live analysis on the server."
-              : 'Live analysis isn’t set up on this server right now.'
-          }
-          actions={<Button onClick={onTrySample}>Try the algebra demo</Button>}
+          title={status.kind === 'error' ? t.live.statusError : t.live.notSetUp}
+          actions={<Button onClick={onTrySample}>{t.landing.ctaDemo}</Button>}
         >
-          {status.kind === 'error' ? status.message : null} The algebra sample runs the full map, diagnosis
-          and mini-lesson on a prebuilt lesson.
+          {status.kind === 'error' ? `${status.message} ` : null}
+          {t.live.sampleRuns}
         </Notice>
       ) : (
         <form
@@ -133,26 +154,27 @@ function LivePanel({
           <div className="field">
             <div className="field__row">
               <label htmlFor={`${ids}-text`} className="field__label">
-                Lesson text
+                {t.live.textLabel}
               </label>
               <button
                 type="button"
                 className="textbtn"
                 onClick={() => {
-                  setText(EXAMPLE_PASSAGE);
+                  setText(t.live.examplePassage);
                   setFieldError(null);
                   textRef.current?.focus();
                 }}
                 disabled={busy}
               >
                 <FileText size={15} aria-hidden="true" />
-                Use an example passage
+                {t.live.example}
               </button>
             </div>
             <textarea
               id={`${ids}-text`}
               ref={textRef}
               className="textarea"
+              dir="auto"
               rows={8}
               value={text}
               maxLength={MAX_CHARS + 500}
@@ -161,7 +183,7 @@ function LivePanel({
                 setText(e.target.value);
                 if (fieldError) setFieldError(null);
               }}
-              placeholder="Paste notes, a textbook section or a worked solution you are studying."
+              placeholder={t.live.placeholder}
               aria-invalid={!!fieldError}
               aria-describedby={`${ids}-count ${ids}-privacy${fieldError ? ` ${ids}-err` : ''}`}
             />
@@ -174,7 +196,9 @@ function LivePanel({
                 <span />
               )}
               <p id={`${ids}-count`} className={`field__count${count > MAX_CHARS ? ' is-over' : ''}`}>
-                {count.toLocaleString('en-US')} / {MAX_CHARS.toLocaleString('en-US')}
+                <bdi>
+                  {t.num(count)} / {t.num(MAX_CHARS)}
+                </bdi>
               </p>
             </div>
           </div>
@@ -183,7 +207,7 @@ function LivePanel({
             <div className="field">
               <label htmlFor={`${ids}-code`} className="field__label">
                 <KeyRound size={15} aria-hidden="true" />
-                Access code
+                {t.live.codeLabel}
               </label>
               <input
                 id={`${ids}-code`}
@@ -196,43 +220,40 @@ function LivePanel({
                 aria-describedby={`${ids}-code-help`}
               />
               <p id={`${ids}-code-help`} className="field__help">
-                Live analysis on this demo needs the code from the organizers. It is sent once and not stored.
+                {t.live.codeHelp}
               </p>
             </div>
           ) : null}
 
           <p id={`${ids}-privacy`} className="live__privacy">
             <ShieldCheck size={16} aria-hidden="true" />
-            <span>
-              Your text is sent to Groq to build the concept map. Don’t paste personal or sensitive
-              information. The text isn’t saved on this device.
-            </span>
+            <span>{t.live.privacy}</span>
           </p>
 
           {error ? (
             <Notice
-              title={error.message}
+              title={errorText(t, error.code, error.message)}
               actions={
                 <Button variant="secondary" onClick={onTrySample}>
-                  Try the algebra demo instead
+                  {t.live.demoInstead}
                 </Button>
               }
             />
           ) : null}
 
           <div className="live__actions">
-            <Button type="submit" busy={busy} busyLabel="Building your concept map…">
-              Analyze lesson
+            <Button type="submit" busy={busy} busyLabel={t.live.busy}>
+              {t.live.submit}
             </Button>
             {busy ? (
               <Button variant="quiet" onClick={() => abortRef.current?.abort()}>
-                Cancel
+                {t.common.cancel}
               </Button>
             ) : null}
           </div>
           {busy ? (
             <p className="hint" role="status">
-              Groq is reading the text. This usually takes a few seconds.
+              {t.live.reading}
             </p>
           ) : null}
         </form>
@@ -244,39 +265,47 @@ function LivePanel({
 export function Landing({
   status,
   resumable,
-  openLiveInitially,
   sampleBusy,
   sampleError,
   onStartSample,
   onAnalyze,
   onResume,
   onDiscard,
+  onPractice,
+  onOpenApp,
 }: {
   status: LiveStatus;
   resumable: Session | null;
-  openLiveInitially: boolean;
   sampleBusy: boolean;
   sampleError: ApiError | null;
   onStartSample: () => void;
   onAnalyze: (text: string, accessCode: string | undefined, signal: AbortSignal) => Promise<void>;
   onResume: () => void;
   onDiscard: () => void;
+  onPractice: () => void;
+  onOpenApp: () => void;
 }) {
+  const t = useT();
+  const online = useOnline();
   const reduce = useReducedMotion();
-  const [liveOpen, setLiveOpen] = useState(openLiveInitially);
+  const [liveOpen, setLiveOpen] = useState(false);
   const liveButtonRef = useRef<HTMLButtonElement>(null);
+  const resumeDone = resumable?.stage === 'complete';
 
   return (
     <div className="landing">
       <header className="topbar">
         <div className="topbar__inner">
-          <Wordmark />
+          <Wordmark onDark />
           <nav className="topbar__nav" aria-label="Main">
             <a href="#how" className="navlink">
-              How it works
+              {t.landing.how}
             </a>
-            <Button variant="secondary" onClick={onStartSample} disabled={sampleBusy}>
-              Try sample
+            <NetworkBadge onDark />
+            <InstallButton onDark />
+            <LanguageSwitcher onDark />
+            <Button variant="lavender" className="topbar__app" onClick={onOpenApp}>
+              {t.nav.openApp}
             </Button>
           </nav>
         </div>
@@ -284,47 +313,78 @@ export function Landing({
 
       <main id="main">
         <section className="hero" aria-labelledby="hero-title">
+          <span className="hero__grid" aria-hidden="true" />
+          <SpotlightLayer />
           <div className="hero__copy">
             {resumable ? (
-              <div className="resume" role="region" aria-label="Lesson in progress">
+              <div className="resume" role="region" aria-label={t.landing.resumeTitle}>
                 <p className="resume__text">
-                  <strong>Pick up where you left off.</strong> {resumable.lesson.title},{' '}
-                  {phaseLabel(resumable).toLowerCase()}.
+                  <strong>{t.landing.resumeTitle}</strong>{' '}
+                  {t.landing.resumeBody(resumable.lesson.title, t.phaseNow[phaseOf(resumable)])}
                 </p>
                 <div className="resume__actions">
-                  <Button onClick={onResume}>Resume</Button>
+                  <Button onClick={onResume}>{resumeDone ? t.landing.openReport : t.landing.resume}</Button>
                   <Button variant="quiet" onClick={onDiscard}>
-                    Discard
+                    {t.landing.discard}
                   </Button>
                 </div>
               </div>
             ) : null}
 
-            <h1 id="hero-title" className="hero__title">
-              Discover why you get stuck.
-            </h1>
-            <p className="hero__lede">
-              A wrong answer often starts in an earlier idea. MindTrace maps how a lesson’s concepts
-              depend on each other, checks the prerequisite your mistake points to, and teaches just that
-              piece.
-            </p>
+            <motion.h1
+              id="hero-title"
+              className="hero__title"
+              initial={reduce ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {t.landing.title}
+            </motion.h1>
+            <motion.p
+              className="hero__lede"
+              initial={reduce ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {t.landing.lede}
+            </motion.p>
             <div className="hero__actions">
-              <Button onClick={onStartSample} busy={sampleBusy} busyLabel="Starting the demo">
-                Try the algebra demo
-              </Button>
-              <Button
-                ref={liveButtonRef}
-                variant="secondary"
-                aria-expanded={liveOpen}
-                onClick={() => setLiveOpen(true)}
-              >
-                Analyze my lesson
-              </Button>
+              {online ? (
+                <>
+                  <Button variant="lavender" onClick={onStartSample} busy={sampleBusy} busyLabel={t.landing.starting}>
+                    {t.landing.ctaDemo}
+                  </Button>
+                  <Button
+                    ref={liveButtonRef}
+                    variant="on-dark"
+                    aria-expanded={liveOpen}
+                    onClick={() => setLiveOpen(true)}
+                  >
+                    {t.landing.ctaAnalyze}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="lavender" data-offline onClick={onPractice} icon={<HardDrive size={16} aria-hidden="true" />}>
+                    {t.practice.cta}
+                  </Button>
+                  <Button variant="on-dark" disabled aria-describedby="hero-offline-note">
+                    {t.landing.ctaDemo}
+                  </Button>
+                </>
+              )}
             </div>
-            {sampleError ? (
-              <Notice title={sampleError.message} actions={<Button onClick={onStartSample}>Try again</Button>} />
+            {!online ? (
+              <p className="hero__note hero__note--offline" id="hero-offline-note">
+                {t.net.demoNeedsNet} {t.live.offline}
+              </p>
+            ) : sampleError ? (
+              <Notice
+                title={errorText(t, sampleError.code, sampleError.message)}
+                actions={<Button onClick={onStartSample}>{t.common.tryAgain}</Button>}
+              />
             ) : (
-              <p className="hero__note">No account needed. Progress stays in this browser.</p>
+              <p className="hero__note">{t.landing.note}</p>
             )}
           </div>
 
@@ -351,12 +411,51 @@ export function Landing({
               ) : (
                 <motion.div
                   key="preview"
+                  className="hero__stage"
                   initial={reduce ? false : { opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={reduce ? undefined : { opacity: 0 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <PreviewMap />
+                    <motion.div
+                      className="window__float"
+                      aria-hidden="true"
+                      initial={reduce ? false : { opacity: 0, scale: 0.9, y: 12 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      transition={{ duration: 0.6, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <MasteryRing concepts={HERO_RING} size={76} stroke={8} label="" />
+                    </motion.div>
+                  <div className="window">
+                    <div className="window__bar" aria-hidden="true">
+                      <span className="window__title">{t.landing.windowTitle}</span>
+                      <span className="window__tag">{t.landing.windowSubject}</span>
+                    </div>
+                    <PreviewMap />
+                    <div className="window__q" aria-hidden="true">
+                      <p className="window__kicker">
+                        <Crosshair size={14} />
+                        {t.landing.windowKicker}
+                      </p>
+                      <p className="window__prompt">
+                        <MathText text={t.locale === 'fr' ? 'Développez 3(x + 2).' : t.locale === 'ar' ? 'انشر 3(x + 2).' : 'Expand 3(x + 2).'} />
+                      </p>
+                      <ul className="window__opts">
+                        <li className="is-miss">
+                          <span>A</span>
+                          <MathText text="3x + 2" />
+                        </li>
+                        <li className="is-ok">
+                          <span>B</span>
+                          <MathText text="3x + 6" />
+                        </li>
+                        <li>
+                          <span>C</span>
+                          <MathText text="x + 6" />
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -365,38 +464,56 @@ export function Landing({
 
         <section className="how" id="how" aria-labelledby="how-title">
           <h2 id="how-title" className="how__title">
-            How it works
+            {t.landing.howTitle}
           </h2>
           <ol className="steps">
-            <li className="step">
-              <span className="step__n" aria-hidden="true">1</span>
-              <h3>Map</h3>
-              <p>See the concepts in a lesson and which earlier ideas each one depends on.</p>
-            </li>
-            <li className="step">
-              <span className="step__n" aria-hidden="true">2</span>
-              <h3>Diagnose</h3>
-              <p>
-                When an answer goes wrong, MindTrace checks the prerequisite underneath before drawing any
-                conclusion.
-              </p>
-            </li>
-            <li className="step">
-              <span className="step__n" aria-hidden="true">3</span>
-              <h3>Relearn</h3>
-              <p>A short lesson on that one idea, then new questions to see whether it holds.</p>
-            </li>
+            {t.landing.steps.map((step, i) => (
+              <li className="step" key={step.title}>
+                <span className="step__n" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
+              </li>
+            ))}
           </ol>
-          <p className="how__privacy">
-            No login and no cloud database. Progress is kept only in this browser, and starting a new lesson
-            clears it. Pasted text is sent to Groq to build the map and is never stored here.
-          </p>
+          <div className="states" aria-labelledby="states-title">
+            <h3 id="states-title" className="states__title">
+              {t.landing.statesTitle}
+            </h3>
+            <ul className="states__list">
+              {(['unassessed', 'learning', 'suspected_gap', 'mastered'] as ConceptStatus[]).map((st) => (
+                <li key={st} className={`states__item states__item--${st}`}>
+                  <span className="states__icon">
+                    <StatusIcon status={st} size={18} />
+                  </span>
+                  <span className="states__name">{t.status[st]}</span>
+                  <span className="states__hint">{t.statusHint[st]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="offline" aria-labelledby="offline-title">
+            <div className="offline__copy">
+              <h3 id="offline-title" className="states__title">
+                {t.practice.sectionTitle}
+              </h3>
+              <p>{t.practice.sectionBody}</p>
+              <Button variant="secondary" data-offline onClick={onPractice} icon={<HardDrive size={16} aria-hidden="true" />}>
+                {t.practice.cta}
+              </Button>
+            </div>
+            <OfflineCapabilities />
+          </div>
+
+          <p className="how__privacy">{t.landing.privacy}</p>
         </section>
       </main>
 
       <footer className="footer">
-        <Wordmark />
-        <p>Built for Ryze Hacks 2026, AI in Education track.</p>
+        <Wordmark onDark />
+        <p>{t.landing.footer}</p>
       </footer>
     </div>
   );
