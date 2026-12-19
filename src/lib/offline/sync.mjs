@@ -49,14 +49,32 @@ async function sync() {
   if (!response.ok) return false;
   const { profile: owner } = await response.json();
   if (!owner || !/^[a-f0-9]{64}$/.test(owner)) return false;
-  if (profile() === "guest") {
+  const previous = profile();
+  if (previous === "guest") {
     // First connection on a previously unbound device. Never reassign a known profile.
     for (const row of records("guest", null)) {
       write({ ...row, owner });
       localStorage.removeItem(prefix + "guest." + row.id);
     }
   }
+  if (previous !== "guest" && previous !== owner) {
+    // A different signed cookie must not inherit the previous learner's local view.
+    // Preserve their data alongside their queued rows for the original profile.
+    for (const key of ["mindtrace.progress.v1", "mindtrace.queue.v1", "mindtrace.history.v1",
+      "mindtrace.days.v1", "mindtrace.milestones.v1"]) {
+      const value = localStorage.getItem(key);
+      if (value !== null) localStorage.setItem(prefix + previous + ".view." + key, value);
+      const restored = localStorage.getItem(prefix + owner + ".view." + key);
+      if (restored === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, restored);
+      localStorage.removeItem(prefix + owner + ".view." + key);
+    }
+  }
   localStorage.setItem(active, owner);
+  if (previous !== "guest" && previous !== owner && typeof window !== "undefined") {
+    window.location.reload();
+    return false;
+  }
   for (const row of records(owner, null).reverse()) {
     if (!row.actions.length || row.saved === row.actions.length) continue;
     const { id, started, language, actions, bank, base } = row;
@@ -70,13 +88,16 @@ async function sync() {
         write({ ...latest, saved: actions.length });
         if (typeof window !== "undefined") window.dispatchEvent(new Event("mindtrace:synced"));
       } else if (latest) dirty = true;
-    } else if (result.status >= 500) return false;
+    } else if (result.status >= 500 || result.status === 403) return false;
   }
   return true;
 }
 
 export function connect() {
   const retry = () => { if (navigator.onLine) void reconcile(); };
+  window.addEventListener("storage", event => {
+    if (event.key === active && event.oldValue && event.newValue !== event.oldValue) window.location.reload();
+  });
   window.addEventListener("online", retry);
   window.addEventListener("pageshow", retry);
   setInterval(() => {
