@@ -100,18 +100,18 @@ const en = {
     resume: 'Resume',
     openReport: 'Open report',
     discard: 'Discard',
-    title: 'Discover why you get stuck.',
+    title: 'Find the gap. Master the concept.',
     lede: 'A wrong answer often starts in an earlier idea. MindTrace maps how a lesson’s concepts depend on each other, checks the prerequisite your mistake points to, and teaches just that piece.',
     ctaDemo: 'Try the algebra demo',
     ctaAnalyze: 'Analyze my lesson',
     starting: 'Starting the demo',
-    note: 'No account needed. Progress stays in this browser.',
+    note: 'No account needed. The algebra demo is a prepared sample; Analyze my lesson uses live AI.',
     windowTitle: 'Solving linear equations',
     windowSubject: 'Algebra',
     windowKicker: 'Checking the prerequisite: Distribution',
     previewTag: 'Example map',
     previewCaption:
-      'The algebra demo’s map with example states: a missed equation traced back to distribution. Your own map starts unchecked and changes only with your answers.',
+      'Sample lesson: an illustrative trace, not your results. Your own map starts unchecked and changes only with your answers.',
     previewConcepts: {
       arithmetic: 'Arithmetic',
       distribution: 'Distribution',
@@ -120,16 +120,17 @@ const en = {
     } as Record<string, string>,
     howTitle: 'How it works',
     steps: [
-      { title: 'Map', body: 'See the concepts in a lesson and which earlier ideas each one depends on.' },
-      {
-        title: 'Diagnose',
-        body: 'When an answer goes wrong, MindTrace checks the prerequisite underneath before drawing any conclusion.',
-      },
-      { title: 'Relearn', body: 'A short lesson on that one idea, then new questions to see whether it holds.' },
+      { title: 'Trace', body: 'A missed goal question is traced back through the lesson’s prerequisites to the idea most likely behind it.' },
+      { title: 'Learn', body: 'Once a check confirms the gap, a short lesson teaches that one idea with a worked example.' },
+      { title: 'Verify', body: 'Two new questions in a row must be right before a concept counts as mastered. Then you return to the goal.' },
     ],
+    story: {
+      steps: ['Goal question missed', 'Trace back to a prerequisite', 'Gap confirmed: mini-lesson', 'Two new retests: mastered', 'Back to the goal'],
+      replay: 'Replay the trace',
+    },
     statesTitle: 'Reading your map',
     privacy:
-      'No login and no cloud database. Progress is kept only in this browser, and starting a new lesson clears it. Pasted text is sent to Groq to build the map and is never stored here.',
+      'No account. An anonymous cookie links your lessons to this browser. When saved history is turned on for this site, the concept map and your answers are stored on the MindTrace server so you can reopen them. Pasted text and access codes are never stored; pasted text is sent to Groq only to build the map.',
     footer: 'Built for Ryze Hacks 2026, AI in Education track.',
   },
 
@@ -166,6 +167,7 @@ A common mistake is adding straight across, as in 1/3 + 1/4 = 2/7. It usually me
   },
 
   ws: {
+    liveLang: 'Generated lessons stay in the language they were written in. Only the built-in demo is translated.',
     saved: 'Saved on this device',
     notSaved: 'Not saved: browser storage is unavailable',
     newLesson: 'New lesson',
@@ -194,6 +196,7 @@ A common mistake is adding straight across, as in 1/3 + 1/4 = 2/7. It usually me
   },
 
   q: {
+    mapChange: (label: string, status: string) => `On the map: ${label} is now ${status}.`,
     number: (n: number) => `Question ${n}`,
     choose: 'Choose one answer',
     yourAnswerCorrect: 'Your answer, correct',
@@ -223,6 +226,7 @@ A common mistake is adding straight across, as in 1/3 + 1/4 = 2/7. It usually me
   },
 
   lesson: {
+    distribute: 'The outside factor multiplies both terms inside the parentheses',
     tag: 'Mini-lesson',
     title: (label: string) => `Let’s strengthen ${label}`,
     why: 'Why this lesson',
@@ -236,6 +240,8 @@ A common mistake is adding straight across, as in 1/3 + 1/4 = 2/7. It usually me
   },
 
   map: {
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Exit full screen',
     aria: 'Concept map. Arrows point from a prerequisite to the concept that builds on it.',
     nodeAria: (label: string, status: string, focused: boolean, goal: boolean) =>
       `${label}: ${status}${focused ? ', being checked now' : ''}${goal ? ', lesson goal' : ''}. Press Enter for details.`,
@@ -258,6 +264,17 @@ A common mistake is adding straight across, as in 1/3 + 1/4 = 2/7. It usually me
   },
 
   report: {
+    concept: 'Concept',
+    beforeAfter: 'Before and after',
+    before: 'At the start',
+    after: 'Now',
+    transferTitle: 'Back to the goal',
+    transferMastered: (label: string) => `${label} is confirmed by two correct answers in a row. The work on the gap carried over to the goal.`,
+    transferLearning: (label: string) => `${label} is still in progress: goal questions were answered correctly, but not two in a row yet. Transfer to the goal is not confirmed.`,
+    transferMissed: (label: string) => `${label} has no correct answer yet. Transfer to the goal is not confirmed.`,
+    transferNone: (label: string) => `${label} was not checked again in this session.`,
+    lessonMarker: (label: string) => `Mini-lesson: ${label}`,
+    timeline: 'Evidence timeline',
     title: 'Your learning trace',
     summary: (answered: number, mastered: number, total: number) =>
       `You answered ${answered} ${answered === 1 ? 'question' : 'questions'}. ${mastered} of ${total} concepts are marked mastered for this session.`,
@@ -508,18 +525,18 @@ const fr: Messages = {
     resume: 'Reprendre',
     openReport: 'Ouvrir le bilan',
     discard: 'Abandonner',
-    title: 'Découvrez pourquoi vous bloquez.',
+    title: 'Trouvez la lacune. Maîtrisez la notion.',
     lede: 'Une mauvaise réponse vient souvent d’une notion antérieure. MindTrace relie les notions d’une leçon entre elles, vérifie le prérequis que votre erreur désigne et vous enseigne précisément ce point.',
     ctaDemo: 'Essayer la démo d’algèbre',
     ctaAnalyze: 'Analyser ma leçon',
     starting: 'Lancement de la démo',
-    note: 'Aucun compte requis. Votre progression reste dans ce navigateur.',
+    note: 'Aucun compte requis. La démo d’algèbre est un exemple préparé ; « Analyser ma leçon » utilise l’IA en direct.',
     windowTitle: 'Résoudre des équations linéaires',
     windowSubject: 'Algèbre',
     windowKicker: 'Vérification du prérequis : distributivité',
     previewTag: 'Carte d’exemple',
     previewCaption:
-      'La carte de la démo d’algèbre avec des états d’exemple : une équation ratée ramenée à la distributivité. Votre carte commence sans vérification et n’évolue qu’avec vos réponses.',
+      'Leçon d’exemple : une trace illustrative, pas vos résultats. Votre carte commence sans vérification et n’évolue qu’avec vos réponses.',
     previewConcepts: {
       arithmetic: 'Arithmétique',
       distribution: 'Distributivité',
@@ -528,19 +545,17 @@ const fr: Messages = {
     },
     howTitle: 'Fonctionnement',
     steps: [
-      { title: 'Cartographier', body: 'Voyez les notions d’une leçon et les idées antérieures dont chacune dépend.' },
-      {
-        title: 'Diagnostiquer',
-        body: 'Quand une réponse est fausse, MindTrace vérifie le prérequis sous-jacent avant de conclure.',
-      },
-      {
-        title: 'Réapprendre',
-        body: 'Une courte leçon sur ce seul point, puis de nouvelles questions pour vérifier que c’est acquis.',
-      },
+      { title: 'Retracer', body: 'Une question cible ratée est retracée à travers les prérequis de la leçon jusqu’à l’idée la plus probablement en cause.' },
+      { title: 'Apprendre', body: 'Quand une vérification confirme la lacune, une courte leçon enseigne cette idée avec un exemple résolu.' },
+      { title: 'Vérifier', body: 'Il faut deux nouvelles bonnes réponses d’affilée pour qu’une notion soit maîtrisée. Puis vous revenez à l’objectif.' },
     ],
+    story: {
+      steps: ['Question cible ratée', 'Retour vers un prérequis', 'Lacune confirmée : mini-leçon', 'Deux nouveaux tests réussis : maîtrisée', 'Retour à l’objectif'],
+      replay: 'Rejouer la trace',
+    },
     statesTitle: 'Lire votre carte',
     privacy:
-      'Pas de compte, pas de base de données en ligne. La progression reste uniquement dans ce navigateur et commencer une nouvelle leçon l’efface. Le texte collé est envoyé à Groq pour créer la carte et n’est jamais conservé ici.',
+      'Pas de compte. Un cookie anonyme relie vos leçons à ce navigateur. Quand l’historique est activé sur ce site, la carte des notions et vos réponses sont enregistrées sur le serveur MindTrace pour que vous puissiez les rouvrir. Le texte collé et les codes d’accès ne sont jamais enregistrés ; le texte collé est envoyé à Groq uniquement pour créer la carte.',
     footer: 'Créé pour Ryze Hacks 2026, catégorie IA et éducation.',
   },
 
@@ -578,6 +593,7 @@ Une erreur fréquente consiste à additionner terme à terme, comme 1/3 + 1/4 = 
   },
 
   ws: {
+    liveLang: 'Les leçons générées restent dans leur langue d’origine. Seule la démo intégrée est traduite.',
     saved: 'Enregistré sur cet appareil',
     notSaved: 'Non enregistré : le stockage du navigateur est indisponible',
     newLesson: 'Nouvelle leçon',
@@ -606,6 +622,7 @@ Une erreur fréquente consiste à additionner terme à terme, comme 1/3 + 1/4 = 
   },
 
   q: {
+    mapChange: (label, status) => `Sur la carte : « ${label} » est maintenant ${status.toLowerCase()}.`,
     number: (n) => `Question ${n}`,
     choose: 'Choisissez une réponse',
     yourAnswerCorrect: 'Votre réponse, correcte',
@@ -635,6 +652,7 @@ Une erreur fréquente consiste à additionner terme à terme, comme 1/3 + 1/4 = 
   },
 
   lesson: {
+    distribute: 'Le facteur extérieur multiplie les deux termes entre parenthèses',
     tag: 'Mini-leçon',
     title: (label) => `Renforçons ${label}`,
     why: 'Pourquoi cette leçon',
@@ -648,6 +666,8 @@ Une erreur fréquente consiste à additionner terme à terme, comme 1/3 + 1/4 = 
   },
 
   map: {
+    fullscreen: 'Plein écran',
+    exitFullscreen: 'Quitter le plein écran',
     aria: 'Carte des notions. Les flèches vont d’un prérequis vers la notion qui s’appuie dessus.',
     nodeAria: (label, status, focused, goal) =>
       `${label} : ${status}${focused ? ', en cours de vérification' : ''}${goal ? ', objectif de la leçon' : ''}. Appuyez sur Entrée pour les détails.`,
@@ -670,6 +690,17 @@ Une erreur fréquente consiste à additionner terme à terme, comme 1/3 + 1/4 = 
   },
 
   report: {
+    concept: 'Notion',
+    beforeAfter: 'Avant et après',
+    before: 'Au départ',
+    after: 'Maintenant',
+    transferTitle: 'Retour à l’objectif',
+    transferMastered: (label) => `La notion « ${label} » est confirmée par deux bonnes réponses d’affilée. Le travail sur la lacune s’est transféré à l’objectif.`,
+    transferLearning: (label) => `La notion « ${label} » est encore en cours : des questions sur l’objectif ont reçu une bonne réponse, mais pas deux d’affilée. Le transfert vers l’objectif n’est pas confirmé.`,
+    transferMissed: (label) => `La notion « ${label} » n’a pas encore reçu de bonne réponse. Le transfert vers l’objectif n’est pas confirmé.`,
+    transferNone: (label) => `La notion « ${label} » n’a pas été revérifiée pendant cette séance.`,
+    lessonMarker: (label) => `Mini-leçon : ${label}`,
+    timeline: 'Chronologie des preuves',
     title: 'Votre bilan d’apprentissage',
     summary: (answered, mastered, total) =>
       `Vous avez répondu à ${answered} question${answered > 1 ? 's' : ''}. ${mastered} notion${
@@ -923,18 +954,18 @@ const ar: Messages = {
     resume: 'متابعة',
     openReport: 'افتح السجل',
     discard: 'تجاهل',
-    title: 'اكتشف لماذا تتعثّر.',
+    title: 'اكتشف الفجوة. أتقن المفهوم.',
     lede: 'كثيرًا ما تبدأ الإجابة الخاطئة من فكرة سابقة. يرسم MindTrace خريطة لترابط مفاهيم الدرس، ويفحص المتطلب السابق الذي يشير إليه خطؤك، ثم يعلّمك تلك الفكرة وحدها.',
     ctaDemo: 'جرّب عرض الجبر',
     ctaAnalyze: 'حلّل درسي',
     starting: 'جارٍ بدء العرض',
-    note: 'لا حاجة إلى حساب. يبقى تقدّمك في هذا المتصفح.',
+    note: 'لا حاجة إلى حساب. عرض الجبر مثال مُعدّ مسبقًا، و«حلّل درسي» يستخدم الذكاء الاصطناعي المباشر.',
     windowTitle: 'حل المعادلات الخطية',
     windowSubject: 'الجبر',
     windowKicker: 'فحص المتطلب السابق: خاصية التوزيع',
     previewTag: 'خريطة توضيحية',
     previewCaption:
-      'خريطة عرض الجبر بحالات توضيحية: معادلة خاطئة أُرجعت إلى خاصية التوزيع. تبدأ خريطتك دون فحص، ولا تتغير إلا بإجاباتك.',
+      'درس توضيحي: تتبّع للتوضيح وليس نتائجك. تبدأ خريطتك دون فحص ولا تتغير إلا بإجاباتك.',
     previewConcepts: {
       arithmetic: 'الحساب',
       distribution: 'خاصية التوزيع',
@@ -943,16 +974,17 @@ const ar: Messages = {
     },
     howTitle: 'كيف يعمل',
     steps: [
-      { title: 'ارسم الخريطة', body: 'شاهد مفاهيم الدرس والأفكار السابقة التي يعتمد عليها كل مفهوم.' },
-      {
-        title: 'شخّص',
-        body: 'عندما تخطئ في إجابة، يفحص MindTrace المتطلب السابق قبل أن يصل إلى أي استنتاج.',
-      },
-      { title: 'أعد التعلم', body: 'درس قصير عن تلك الفكرة وحدها، ثم أسئلة جديدة للتأكد من رسوخها.' },
+      { title: 'تتبّع', body: 'تُتتبَّع الإجابة الخاطئة على سؤال الهدف عبر المتطلبات السابقة للدرس حتى الفكرة الأرجح وراءها.' },
+      { title: 'تعلّم', body: 'عندما يؤكد سؤال فحص وجود الفجوة، يشرح درس قصير تلك الفكرة بمثال محلول.' },
+      { title: 'تحقّق', body: 'يجب الإجابة صحيحًا عن سؤالين جديدين متتاليين قبل اعتبار المفهوم متقنًا، ثم تعود إلى الهدف.' },
     ],
+    story: {
+      steps: ['خطأ في سؤال الهدف', 'التتبّع إلى متطلب سابق', 'تأكيد الفجوة: درس قصير', 'اختباران جديدان صحيحان: إتقان', 'العودة إلى الهدف'],
+      replay: 'أعد عرض التتبّع',
+    },
     statesTitle: 'كيف تقرأ خريطتك',
     privacy:
-      'لا تسجيل دخول ولا قاعدة بيانات سحابية. يُحفظ التقدّم في هذا المتصفح فقط، ويمحوه بدء درس جديد. يُرسل النص الملصق إلى Groq لبناء الخريطة ولا يُخزَّن هنا أبدًا.',
+      'لا حساب. يربط ملف تعريف ارتباط مجهول الهوية دروسك بهذا المتصفح. عند تفعيل حفظ السجل على هذا الموقع، تُحفظ خريطة المفاهيم وإجاباتك على خادم MindTrace لتتمكن من فتحها لاحقًا. لا يُحفظ النص الملصق ولا رموز الدخول أبدًا، ويُرسل النص الملصق إلى Groq لبناء الخريطة فقط.',
     footer: 'صُمّم لمسابقة Ryze Hacks 2026، مسار الذكاء الاصطناعي في التعليم.',
   },
 
@@ -989,6 +1021,7 @@ const ar: Messages = {
   },
 
   ws: {
+    liveLang: 'تبقى الدروس المولَّدة بلغتها الأصلية، والعرض المدمج وحده مترجم.',
     saved: 'محفوظ على هذا الجهاز',
     notSaved: 'غير محفوظ: تخزين المتصفح غير متاح',
     newLesson: 'درس جديد',
@@ -1017,6 +1050,7 @@ const ar: Messages = {
   },
 
   q: {
+    mapChange: (label, status) => `على الخريطة: أصبح ${iso(label)} «${status}».`,
     number: (n) => `السؤال ${n}`,
     choose: 'اختر إجابة واحدة',
     yourAnswerCorrect: 'إجابتك، صحيحة',
@@ -1046,6 +1080,7 @@ const ar: Messages = {
   },
 
   lesson: {
+    distribute: 'العامل الخارجي يضرب الحدّين داخل القوسين كليهما',
     tag: 'درس مصغّر',
     title: (label) => `لنقوِّ ${iso(label)}`,
     why: 'لماذا هذا الدرس',
@@ -1059,6 +1094,8 @@ const ar: Messages = {
   },
 
   map: {
+    fullscreen: 'ملء الشاشة',
+    exitFullscreen: 'الخروج من ملء الشاشة',
     aria: 'خريطة المفاهيم. تشير الأسهم من المتطلب السابق إلى المفهوم الذي يُبنى عليه.',
     nodeAria: (label, status, focused, goal) =>
       `${iso(label)}: ${status}${focused ? '، قيد الفحص الآن' : ''}${goal ? '، هدف الدرس' : ''}. اضغط Enter لعرض التفاصيل.`,
@@ -1081,6 +1118,17 @@ const ar: Messages = {
   },
 
   report: {
+    concept: 'المفهوم',
+    beforeAfter: 'قبل وبعد',
+    before: 'في البداية',
+    after: 'الآن',
+    transferTitle: 'العودة إلى الهدف',
+    transferMastered: (label) => `تأكّد ${iso(label)} بإجابتين صحيحتين متتاليتين، وانتقل العمل على الفجوة إلى الهدف.`,
+    transferLearning: (label) => `ما زال ${iso(label)} قيد التعلّم: أُجيب صحيحًا عن أسئلة الهدف، لكن ليس مرتين متتاليتين بعد. لم يتأكد الانتقال إلى الهدف.`,
+    transferMissed: (label) => `لا توجد إجابة صحيحة عن ${iso(label)} بعد. لم يتأكد الانتقال إلى الهدف.`,
+    transferNone: (label) => `لم يُفحص ${iso(label)} مرة أخرى في هذه الجلسة.`,
+    lessonMarker: (label) => `درس قصير: ${iso(label)}`,
+    timeline: 'التسلسل الزمني للأدلة',
     title: 'سجل تعلّمك',
     summary: (answered, mastered, total) => {
       const q =

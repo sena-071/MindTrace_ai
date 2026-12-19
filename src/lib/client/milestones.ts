@@ -18,7 +18,7 @@ export const MILESTONES = [
 ] as const;
 export type MilestoneId = (typeof MILESTONES)[number];
 
-type Evidence = { stage: Session['stage']; attempts: Attempt[]; suspectedGapId: string | null; mastered: number; total: number };
+type Evidence = { stage: Session['stage']; attempts: Attempt[]; suspectedGapId: string | null; mastered: number; total: number; masteredIds?: string[]; goal?: string | null };
 
 export function earnedMilestones(
   session: Session | null,
@@ -27,9 +27,9 @@ export function earnedMilestones(
 ): Set<MilestoneId> {
   const lessons: Evidence[] = [
     ...(session
-      ? [{ stage: session.stage, attempts: session.attempts, suspectedGapId: session.suspectedGapId, mastered: session.progress.mastered, total: session.progress.total }]
+      ? [{ stage: session.stage, attempts: session.attempts, suspectedGapId: session.suspectedGapId, mastered: session.progress.mastered, total: session.progress.total, masteredIds: session.lesson.concepts.filter((c) => c.status === 'mastered').map((c) => c.id), goal: session.lesson.targetConceptId }]
       : []),
-    ...history.map((h) => ({ stage: h.stage, attempts: h.attempts, suspectedGapId: h.suspectedGapId, mastered: h.progress.mastered, total: h.progress.total })),
+    ...history.map((h) => ({ stage: h.stage, attempts: h.attempts, suspectedGapId: h.suspectedGapId, mastered: h.progress.mastered, total: h.progress.total, masteredIds: h.lesson.concepts.filter((c) => c.status === 'mastered').map((c) => c.id), goal: h.lesson.targetConceptId })),
   ];
   const practice: Evidence[] = runs.map((r) => ({
     stage: r.session.stage,
@@ -37,12 +37,21 @@ export function earnedMilestones(
     suspectedGapId: r.session.suspectedGapId,
     mastered: r.session.progress.mastered,
     total: r.session.progress.total,
+    masteredIds: r.session.lesson.concepts.filter((c) => c.status === 'mastered').map((c) => c.id),
+    goal: r.session.lesson.targetConceptId,
   }));
   const all = [...lessons, ...practice];
   const out = new Set<MilestoneId>();
   if (all.some((l) => l.attempts.length > 0)) out.add('firstAnswer');
   if (all.some((l) => l.suspectedGapId || l.attempts.some((a) => a.kind === 'probe' && !a.isCorrect))) out.add('gapFound');
-  if (all.some((l) => l.attempts.some((a) => a.kind === 'retest' && a.isCorrect))) out.add('gapClosed');
+  // A gap is closed only when a prerequisite that was answered wrongly is now mastered
+  // (two correct answers in a row), not after the first correct retest.
+  if (
+    all.some((l) =>
+      (l.masteredIds ?? []).some((id) => id !== l.goal && l.attempts.some((a) => a.conceptId === id && !a.isCorrect)),
+    )
+  )
+    out.add('gapClosed');
   if (all.some((l) => l.mastered > 0)) out.add('firstMastery');
   if (lessons.some((l) => l.stage === 'complete')) out.add('lessonDone');
   if (practice.some((l) => l.stage === 'complete')) out.add('practiceDone');

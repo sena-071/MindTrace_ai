@@ -131,3 +131,56 @@ folder.
   was run.
 - **Browsers.** Only Chromium-based browsers were tested (installed Chrome, with Edge as fallback).
   Safari and Firefox were not.
+
+## Final design sprint: handoff (Claude → Codex)
+
+**Map (`LearningMap.tsx`, `PreviewMap.tsx`)**
+- One status per node, read by border, icon and text. The goal is a separate round target mark, no longer a stacked badge.
+- Causal path: the concept being checked, its prerequisites and its path to the goal stay full strength. Other nodes and edges are dimmed.
+- Animations are one-shot and event-driven. No loops.
+  - A missed goal that moves the focus to a prerequisite → a cyan reverse trace along the real path (0.6 s per edge, staggered).
+  - Suspected gap → an amber ring flash. Learning → a cyan flash.
+  - Mastered → a green forward trace toward the goal.
+  - Reduced motion turns all of this off.
+- Fullscreen button added to the map controls, alongside zoom and fit.
+- The landing map is now a labeled five-step sample story. It plays once, has Replay, and with reduced motion shows the final step.
+
+**Diagnostic**
+- The striped mastery strip is removed. The phase steps and the Answered / Mastered counts stay.
+- "Saved on this device" is removed from the header in all languages. Only a real save failure is shown.
+- Feedback shows the correct answer plainly, plus "On the map: X is now <status>", the next step and one button.
+- The mini-lesson draws the factor reaching both terms when the worked example is `a(x + b) = a × x + a × b`.
+
+**Report**
+- New: a before/after table, an outcome block for the goal (mastered, in progress, missed, or not retested), and an evidence timeline with a type tag per answer and the mini-lesson marked.
+
+**Honesty fixes**
+- The "Gap closed" milestone now needs a missed prerequisite that is now mastered (two correct answers in a row), not the first correct retest.
+- The milestone note moved into the sidebar, so it never covers the page. The connection toast is screen-reader-only; the badge is the one visible indicator.
+
+**Language**
+- The built-in sample is localized on the client by its English source text (`src/lib/client/sample-l10n.ts`): lesson, questions, options, explanations, mini-lessons and evidence, in FR and AR.
+- Live AI lessons stay in their generated language, and the page says so.
+- No server or API change.
+
+**Privacy text**
+- It now says: anonymous cookie; the map and answers are stored on the MindTrace server when saved history is on; pasted text and access codes are never stored; text goes to Groq only to build the map.
+- **Codex:** please confirm this matches production (DATABASE_URL set).
+
+**Not changed**
+- Service worker (`public/mindtrace-sw.js`, v2 from Codex), `sync.mjs`, `next.config.ts`, `package.json`, API, DB.
+
+**Checks run on the production build**
+- `tsc`, `eslint` and `next build` are clean.
+- Browser runs in installed Chrome:
+  - EN at 1440 and 1280×720; FR and AR at 390 and 1440.
+  - axe and overflow checks on every screen.
+  - Practice reaches its report.
+  - The diagnostic flow: wrong goal → probe traced → gap → mini-lesson → two retests → mastery → back to the goal → report.
+  - Switching to FR mid-lesson translates the question, and a reload keeps it.
+  - Reduced motion.
+  - The service worker controls the page, and an offline reload opens Practice (browser offline simulation).
+  - All passed.
+
+**Open**
+- Sync after reconnect could not be verified locally: `/api/offline` returns `{"profile":null}` without a database. Verify on the deployed preview.

@@ -3,6 +3,7 @@
 import '@xyflow/react/dist/style.css';
 import {
   BaseEdge,
+  ControlButton,
   Controls,
   getBezierPath,
   Handle,
@@ -17,7 +18,7 @@ import {
   type NodeChange,
   type NodeProps,
 } from '@xyflow/react';
-import { Check, Crosshair, Target, X } from 'lucide-react';
+import { Check, Crosshair, Maximize2, Minimize2, Target, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -41,6 +42,10 @@ type ConceptNodeData = {
   direction: Direction;
   /** Right-to-left page: prerequisites sit on the right and arrows run leftwards. */
   rtl?: boolean;
+  /** Off the path being investigated right now: shown quietly. */
+  dim?: boolean;
+  /** A state change that just happened, shown once. */
+  flash?: { kind: 'gap' | 'learning'; key: number };
 };
 
 /** Mirror a layout horizontally for right-to-left reading. */
@@ -67,7 +72,7 @@ export const EDGE_COLOR = {
 };
 
 const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<ConceptNodeType>) {
-  const { concept, focused, isTarget, direction, rtl } = data;
+  const { concept, focused, isTarget, direction, rtl, dim, flash } = data;
   const t = useT();
   const reduce = useReducedMotion();
   const sides = handleSides(direction, rtl);
@@ -83,8 +88,18 @@ const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<Conc
     <div
       className={`cnode cnode--${status}${direction === 'TB' ? ' cnode--compact' : ''}${
         focused ? ' is-focused' : ''
-      }${selected ? ' is-selected' : ''}`}
+      }${selected ? ' is-selected' : ''}${dim ? ' is-dim' : ''}${isTarget ? ' is-goal' : ''}`}
     >
+      {flash && !reduce ? (
+        <motion.span
+          key={flash.key}
+          className={`cnode__flash cnode__flash--${flash.kind}`}
+          aria-hidden="true"
+          initial={{ opacity: 0.9, scale: 1 }}
+          animate={{ opacity: 0, scale: 1.14 }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        />
+      ) : null}
       <Handle
         type="target"
         position={sides.target}
@@ -129,16 +144,16 @@ const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<Conc
           <StatusIcon status={status} size={14} />
         </motion.span>
         {t.status[status]}
-        {isTarget ? (
-          <span className="cnode__goal">
-            <Target size={12} aria-hidden="true" />
-            {t.map.goal}
-          </span>
-        ) : null}
       </span>
       <span className="cnode__label" dir="auto">
         {concept.label}
       </span>
+      {isTarget ? (
+        <span className="cnode__goalmark" title={t.map.goal}>
+          <Target size={13} aria-hidden="true" />
+          <span className="sr-only">{t.map.goal}</span>
+        </span>
+      ) : null}
       <Handle
         type="source"
         position={sides.source}
@@ -151,37 +166,47 @@ const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<Conc
 
 export const nodeTypes = { concept: ConceptNode };
 
-type BeamData = { pulse?: 'forward' | 'back'; color?: string };
+type BeamData = { trace?: { dir: 'back' | 'forward'; color: string; delay: number; key: number } };
 
 /**
- * An edge with a light travelling along it. Into the concept being checked it runs forwards;
- * out of a suspected gap it runs backwards, from the wrong answer to the missing prerequisite.
+ * A prerequisite edge. When the evidence moves along it (a missed goal traced back to a
+ * prerequisite, or a mastered concept passing forward to what depends on it), a light runs
+ * along the edge once, in the direction of that step. Nothing loops.
  */
 const BeamEdge = memo(function BeamEdge(props: EdgeProps<FlowEdge<BeamData>>) {
   const [path] = getBezierPath(props);
-  const pulse = props.data?.pulse;
+  const trace = props.data?.trace;
+  const d =
+    trace?.dir === 'back'
+      ? getBezierPath({
+          sourceX: props.targetX,
+          sourceY: props.targetY,
+          sourcePosition: props.targetPosition,
+          targetX: props.sourceX,
+          targetY: props.sourceY,
+          targetPosition: props.sourcePosition,
+        })[0]
+      : path;
   return (
     <>
       <BaseEdge id={props.id} path={path} markerEnd={props.markerEnd} style={props.style} />
-      {pulse ? (
-        <g className="cedge__beam" aria-hidden="true">
-          <circle r="7" fill={props.data?.color} opacity="0.22">
-            <animateMotion
-              dur="2.2s"
-              repeatCount="indefinite"
-              path={path}
-              {...(pulse === 'back' ? { keyPoints: '1;0', keyTimes: '0;1', calcMode: 'linear' } : {})}
-            />
-          </circle>
-          <circle r="3.2" fill={props.data?.color}>
-            <animateMotion
-              dur="2.2s"
-              repeatCount="indefinite"
-              path={path}
-              {...(pulse === 'back' ? { keyPoints: '1;0', keyTimes: '0;1', calcMode: 'linear' } : {})}
-            />
-          </circle>
-        </g>
+      {trace ? (
+        <motion.path
+          key={trace.key}
+          d={d}
+          fill="none"
+          stroke={trace.color}
+          strokeWidth={5}
+          strokeLinecap="round"
+          className="cedge__trace"
+          style={{ filter: `drop-shadow(0 0 6px ${trace.color})` }}
+          initial={{ pathLength: 0, opacity: 1 }}
+          animate={{ pathLength: 1, opacity: 0 }}
+          transition={{
+            pathLength: { duration: 0.6, delay: trace.delay, ease: [0.22, 1, 0.36, 1] },
+            opacity: { duration: 0.4, delay: trace.delay + 0.7 },
+          }}
+        />
       ) : null}
     </>
   );
@@ -229,6 +254,85 @@ export function useContainerWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
+/** Every concept reachable from id along edges (forward) or against them (back). */
+function reach(id: string, edges: { from: string; to: string }[], forward: boolean): Set<string> {
+  const out = new Set<string>();
+  const stack = [id];
+  while (stack.length) {
+    const cur = stack.pop()!;
+    for (const e of edges) {
+      const [a, b] = forward ? [e.from, e.to] : [e.to, e.from];
+      if (a === cur && !out.has(b)) {
+        out.add(b);
+        stack.push(b);
+      }
+    }
+  }
+  return out;
+}
+
+/** Concepts on some path from an earlier concept to a later one, with steps from the start. */
+function pathBetween(from: string, to: string, edges: { from: string; to: string }[]) {
+  const down = reach(from, edges, true);
+  const up = reach(to, edges, false);
+  const nodes = new Set([from, to, ...[...down].filter((x) => up.has(x))]);
+  const onPath = edges.filter((e) => nodes.has(e.from) && nodes.has(e.to));
+  // Steps from `from`, for lighting edges one after another.
+  const depth = new Map<string, number>([[from, 0]]);
+  for (let i = 0; i < nodes.size; i++) {
+    for (const e of onPath) {
+      const d = depth.get(e.from);
+      if (d !== undefined && (depth.get(e.to) ?? Infinity) > d + 1) depth.set(e.to, d + 1);
+    }
+  }
+  return { nodes, edges: onPath, depth };
+}
+
+type TraceState = {
+  key: number;
+  edges: Record<string, { dir: 'back' | 'forward'; color: string; delay: number }>;
+  nodes: Record<string, 'gap' | 'learning'>;
+};
+type Snapshot = { answered: number; focus: string | null; statuses: Record<string, ConceptStatus> };
+
+const TRACE = { back: '#5FD4F0', forward: '#5CCB9F' };
+
+/**
+ * What the last real step changed, as one short animation: a missed goal traced back to the
+ * prerequisite now being checked, a concept turning into a suspected gap or learning, or a
+ * mastered concept passing forward toward the goal. Unrelated concepts are left alone.
+ */
+function traceFor(prev: Snapshot, next: Snapshot, lesson: Session['lesson'], key: number): TraceState | null {
+  const edges: TraceState['edges'] = {};
+  const nodes: TraceState['nodes'] = {};
+  const goal = lesson.targetConceptId;
+  // Focus moved to a prerequisite of the concept just checked: trace backwards.
+  if (prev.focus && next.focus && prev.focus !== next.focus) {
+    if (reach(next.focus, lesson.edges, true).has(prev.focus)) {
+      const p = pathBetween(next.focus, prev.focus, lesson.edges);
+      const longest = Math.max(...p.depth.values());
+      for (const e of p.edges) {
+        edges[`${e.from}->${e.to}`] = { dir: 'back', color: TRACE.back, delay: 0.28 * (longest - (p.depth.get(e.to) ?? 0)) };
+      }
+    }
+  }
+  if (next.answered > prev.answered) {
+    for (const [id, st] of Object.entries(next.statuses)) {
+      const was = prev.statuses[id];
+      if (st === was) continue;
+      if (st === 'suspected_gap') nodes[id] = 'gap';
+      else if (st === 'learning') nodes[id] = 'learning';
+      else if (st === 'mastered' && goal && id !== goal) {
+        const p = pathBetween(id, goal, lesson.edges);
+        for (const e of p.edges) {
+          edges[`${e.from}->${e.to}`] = { dir: 'forward', color: TRACE.forward, delay: 0.3 + 0.28 * (p.depth.get(e.from) ?? 0) };
+        }
+      }
+    }
+  }
+  return Object.keys(edges).length || Object.keys(nodes).length ? { key, edges, nodes } : null;
+}
+
 export function LearningMap({
   session,
   focusId,
@@ -252,6 +356,44 @@ export function LearningMap({
   );
   const { direction } = layout;
   const positions = useMemo(() => mirrorPositions(layout.positions, rtl), [layout.positions, rtl]);
+  const reduce = useReducedMotion();
+
+  // Concepts that matter for the current question: the concept being checked, what it
+  // depends on, and the path from it to the goal. Everything else is shown quietly.
+  const relevant = useMemo(() => {
+    const goal = lesson.targetConceptId;
+    if (!focusId || !goal || focusId === goal) return null;
+    const up = reach(focusId, lesson.edges, false);
+    const path = pathBetween(focusId, goal, lesson.edges).nodes;
+    return new Set([focusId, ...up, ...path]);
+  }, [focusId, lesson.edges, lesson.targetConceptId]);
+
+  // Animate only real transitions, compared with what this map showed last.
+  const snapshot: Snapshot = {
+    answered: session.attempts.length,
+    focus: focusId,
+    statuses: Object.fromEntries(lesson.concepts.map((c) => [c.id, c.status])),
+  };
+  const [prevSnap, setPrevSnap] = useState<Snapshot>(snapshot);
+  const [trace, setTrace] = useState<TraceState | null>(null);
+  if (prevSnap.answered !== snapshot.answered || prevSnap.focus !== snapshot.focus) {
+    setPrevSnap(snapshot);
+    const next = reduce || snapshot.answered < prevSnap.answered ? null : traceFor(prevSnap, snapshot, lesson, (trace?.key ?? 0) + 1);
+    if (next || snapshot.answered < prevSnap.answered) setTrace(next);
+  }
+
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const onChange = () => setFull(document.fullscreenElement === shellRef.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  const canFull = typeof document !== 'undefined' && !!document.fullscreenEnabled;
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void shellRef.current?.requestFullscreen?.();
+  };
 
   const nodes = useMemo<ConceptNodeType[]>(() => {
     const byId = new Map(lesson.concepts.map((c) => [c.id, c]));
@@ -262,14 +404,22 @@ export function LearningMap({
         id: p.id,
         type: 'concept',
         position: { x: p.x, y: p.y },
-        data: { concept, focused, isTarget: p.id === lesson.targetConceptId, direction, rtl },
+        data: {
+          concept,
+          focused,
+          isTarget: p.id === lesson.targetConceptId,
+          direction,
+          rtl,
+          dim: relevant ? !relevant.has(p.id) : false,
+          flash: trace?.nodes[p.id] ? { kind: trace.nodes[p.id], key: trace.key } : undefined,
+        },
         selected: p.id === selectedId,
         draggable: false,
         connectable: false,
         ariaLabel: t.map.nodeAria(concept.label, t.status[concept.status], focused, p.id === lesson.targetConceptId),
       };
     });
-  }, [positions, lesson.concepts, lesson.targetConceptId, focusId, selectedId, direction, rtl, t]);
+  }, [positions, lesson.concepts, lesson.targetConceptId, focusId, selectedId, direction, rtl, t, relevant, trace]);
 
   const edges = useMemo<FlowEdge[]>(() => {
     const status = new Map(lesson.concepts.map((c) => [c.id, c.status]));
@@ -279,28 +429,32 @@ export function LearningMap({
         const touchesFocus = e.from === focusId || e.to === focusId;
         const fromGap = status.get(e.from) === 'suspected_gap';
         const fromMastered = status.get(e.from) === 'mastered';
-        const color = fromGap
-          ? EDGE_COLOR.gap
-          : touchesFocus
-            ? EDGE_COLOR.focus
-            : fromMastered
-              ? EDGE_COLOR.mastered
-              : EDGE_COLOR.base;
+        const quiet = relevant ? !(relevant.has(e.from) && relevant.has(e.to)) : false;
+        const color = quiet
+          ? EDGE_COLOR.base
+          : fromGap
+            ? EDGE_COLOR.gap
+            : touchesFocus
+              ? EDGE_COLOR.focus
+              : fromMastered
+                ? EDGE_COLOR.mastered
+                : EDGE_COLOR.base;
+        const id = `${e.from}->${e.to}`;
+        const lit = trace?.edges[id];
         return {
-          id: `${e.from}->${e.to}`,
+          id,
           source: e.from,
           target: e.to,
           type: 'beam',
           selectable: false,
           focusable: false,
-          // A travelling light shows where the evidence is flowing right now.
-          data: { pulse: fromGap ? 'back' : touchesFocus ? 'forward' : undefined, color } satisfies BeamData,
-          className: fromGap ? 'cedge cedge--gap' : touchesFocus ? 'cedge cedge--focus' : 'cedge',
-          style: { stroke: color, strokeWidth: fromGap || touchesFocus ? 2.4 : 1.8 },
+          data: { trace: lit ? { ...lit, key: trace!.key } : undefined } satisfies BeamData,
+          className: `cedge${fromGap && !quiet ? ' cedge--gap' : touchesFocus ? ' cedge--focus' : ''}${quiet ? ' is-dim' : ''}`,
+          style: { stroke: color, strokeWidth: !quiet && (fromGap || touchesFocus) ? 2.6 : 1.8, opacity: quiet ? 0.4 : 1 },
           markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
         };
       });
-  }, [lesson.edges, lesson.concepts, focusId]);
+  }, [lesson.edges, lesson.concepts, focusId, relevant, trace]);
 
   // React Flow measures nodes and reports sizes through onNodesChange. Keep those
   // measurements; everything else about a node is derived from server state.
@@ -326,8 +480,8 @@ export function LearningMap({
   const signature = `${direction}:${positions.length}:${width}:${rtl ? 'rtl' : 'ltr'}`;
 
   return (
-    <div className="map">
-      <div className="map__canvas" ref={wrapRef} style={{ height }}>
+    <div className={`map${full ? ' is-full' : ''}`} ref={shellRef}>
+      <div className="map__canvas" ref={wrapRef} style={{ height: full ? undefined : height }}>
         {width > 0 ? (
           <ReactFlowProvider>
             <ReactFlow<ConceptNodeType, FlowEdge>
@@ -360,7 +514,13 @@ export function LearningMap({
                 showInteractive={false}
                 position={rtl ? 'bottom-right' : 'bottom-left'}
                 orientation="horizontal"
-              />
+              >
+                {canFull ? (
+                  <ControlButton onClick={toggleFull} aria-label={full ? t.map.exitFullscreen : t.map.fullscreen} title={full ? t.map.exitFullscreen : t.map.fullscreen}>
+                    {full ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+                  </ControlButton>
+                ) : null}
+              </Controls>
               <AutoFit signature={signature} direction={direction} />
             </ReactFlow>
           </ReactFlowProvider>

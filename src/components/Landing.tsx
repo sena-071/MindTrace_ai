@@ -11,7 +11,7 @@ import { phaseOf } from '@/lib/client/vocabulary';
 import { Wordmark } from './BrandMark';
 import { InstallButton, LanguageSwitcher, NetworkBadge, OfflineCapabilities } from './Chrome';
 import { PreviewMap } from './PreviewMap';
-import { MasteryRing, SpotlightLayer } from './fx';
+import { SpotlightLayer } from './fx';
 import { MathText } from './MathText';
 import { Button, Notice, Spinner, StatusIcon } from './ui';
 
@@ -19,14 +19,6 @@ export type LiveStatus = { kind: 'loading' } | { kind: 'error'; message: string 
 
 const MIN_CHARS = 10;
 const MAX_CHARS = 6000;
-
-// The ring beside the hero preview mirrors the preview map's example states.
-const HERO_RING = [
-  { id: 'arithmetic', label: 'Arithmetic', status: 'mastered' as const },
-  { id: 'distribution', label: 'Distribution', status: 'suspected_gap' as const },
-  { id: 'inverse', label: 'Inverse operations', status: 'mastered' as const },
-  { id: 'solving', label: 'Solving equations', status: 'learning' as const },
-];
 
 export function LivePanel({
   status,
@@ -417,15 +409,6 @@ export function Landing({
                   exit={reduce ? undefined : { opacity: 0 }}
                   transition={{ duration: 0.2 }}
                 >
-                    <motion.div
-                      className="window__float"
-                      aria-hidden="true"
-                      initial={reduce ? false : { opacity: 0, scale: 0.9, y: 12 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      transition={{ duration: 0.6, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                    >
-                      <MasteryRing concepts={HERO_RING} size={76} stroke={8} label="" />
-                    </motion.div>
                   <div className="window">
                     <div className="window__bar" aria-hidden="true">
                       <span className="window__title">{t.landing.windowTitle}</span>

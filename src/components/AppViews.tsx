@@ -663,19 +663,12 @@ export function DiagnosticView({ app }: { app: AppApi }) {
               <>
                 <span className={`modetag modetag--${session.mode}`}>{t.mode[session.mode]}</span>
                 {session.lesson.subject ? <span dir="auto">{session.lesson.subject}</span> : null}
-                <span className={`savestate ${app.saved ? 'is-saved' : 'is-unsaved'}`} role="status">
-                  {app.saved ? (
-                    <>
-                      <HardDrive size={15} aria-hidden="true" />
-                      {t.ws.saved}
-                    </>
-                  ) : app.saved === false ? (
-                    <>
-                      <CloudOff size={15} aria-hidden="true" />
-                      {t.ws.notSaved}
-                    </>
-                  ) : null}
-                </span>
+                {app.saved === false ? (
+                  <span className="savestate is-unsaved" role="status">
+                    <CloudOff size={15} aria-hidden="true" />
+                    {t.ws.notSaved}
+                  </span>
+                ) : null}
               </>
             }
             actions={

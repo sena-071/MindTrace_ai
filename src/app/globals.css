@@ -5008,3 +5008,362 @@ fieldset:not(:disabled) .option:hover {
     padding: 0 !important;
   }
 }
+
+/* ==========================================================================
+   Final sprint: map grammar, traces, story, feedback, lesson diagram, report
+   ========================================================================== */
+:root {
+  --side-w: 232px;
+}
+
+/* Node states read by border, icon and text, not colour alone */
+.cnode {
+  transition: opacity var(--dur-2) var(--ease-out), filter var(--dur-2) var(--ease-out);
+}
+.cnode--learning {
+  border: 2px solid var(--blue-500);
+}
+.cnode--suspected_gap {
+  border: 2px solid var(--amber-500);
+  box-shadow: 0 0 0 4px rgba(244, 183, 64, 0.18), 0 12px 28px -14px rgba(0, 0, 0, 0.65);
+}
+.cnode--suspected_gap::before {
+  width: 4px;
+}
+.cnode--mastered {
+  border: 2px solid var(--ok-600);
+}
+.cnode.is-goal {
+  padding-inline-end: 34px;
+}
+.cnode__goalmark {
+  position: absolute;
+  top: 9px;
+  inset-inline-end: 9px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--forest-900);
+  color: var(--lav-300);
+}
+.cnode.is-dim {
+  opacity: 0.5;
+  filter: saturate(0.6);
+}
+.cnode__flash {
+  position: absolute;
+  inset: -6px;
+  border-radius: 18px;
+  border: 2px solid;
+  pointer-events: none;
+}
+.cnode__flash--gap {
+  border-color: var(--amber-400);
+  box-shadow: 0 0 22px rgba(244, 183, 64, 0.55);
+}
+.cnode__flash--learning {
+  border-color: #5fd4f0;
+  box-shadow: 0 0 22px rgba(95, 212, 240, 0.5);
+}
+.cedge.is-dim path {
+  opacity: 0.4;
+}
+.cedge__trace {
+  pointer-events: none;
+}
+
+/* Full-screen map */
+.map.is-full {
+  display: flex;
+  flex-direction: column;
+  background: var(--forest-900);
+  padding: 16px;
+}
+.map.is-full .map__canvas {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.map.is-full .legend {
+  color: #c9c7ea;
+}
+
+/* Landing story: five steps of one illustrative trace */
+.story {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px 4px;
+}
+.story__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.story__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #8f8dbd;
+  transition: color var(--dur-2) var(--ease-out);
+}
+.story__dot {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(180, 174, 250, 0.35);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.story__step.is-done {
+  color: #c9c7ea;
+}
+.story__step.is-done .story__dot {
+  background: rgba(92, 203, 159, 0.25);
+  border-color: transparent;
+}
+.story__step.is-current {
+  color: #fff;
+}
+.story__step.is-current .story__dot {
+  background: var(--lav-300);
+  border-color: var(--lav-300);
+  color: var(--forest-900);
+}
+.story__replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(180, 174, 250, 0.3);
+  background: transparent;
+  color: var(--lav-200);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.story__replay:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.story__replay:not(:disabled):hover {
+  background: rgba(180, 174, 250, 0.12);
+}
+@media (max-width: 560px) {
+  .story__label {
+    display: none;
+  }
+  .story__step.is-current .story__label {
+    display: inline;
+  }
+}
+
+/* Feedback: the correct answer stated plainly, and the map change */
+.option__tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+}
+.option--correct .option__tag {
+  background: var(--ok-700);
+  color: #fff;
+}
+.option--missed .option__tag {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+.feedback__answer {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: var(--ok-100);
+  color: var(--ok-800);
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+.feedback__answer-label {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.feedback__map {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* Mini-lesson: the factor reaches both terms */
+.dist {
+  display: grid;
+  justify-items: start;
+  gap: 0;
+  margin: 4px 0 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--moss-50);
+  border: 1px solid var(--moss-100);
+}
+.dist__arcs {
+  display: block;
+  overflow: visible;
+}
+.dist__arc--0 {
+  stroke: var(--moss-600);
+}
+.dist__arc--1 {
+  stroke: #0b8fb0;
+}
+.dist__row {
+  display: flex;
+}
+.dist__cell {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-family: var(--font-math);
+  font-size: 1.5rem;
+  color: var(--ink);
+}
+.dist__cell--factor {
+  color: var(--moss-700);
+  font-weight: 700;
+}
+.dist__cell--term {
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--moss-200);
+}
+.dist__out {
+  margin-top: 8px;
+  font-family: var(--font-math);
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+.dist__out b {
+  color: var(--moss-700);
+}
+
+/* Report: before and after, the goal, the evidence timeline */
+.report__ba {
+  display: grid;
+  gap: 10px;
+}
+.report__ba-title {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.ba {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.ba th,
+.ba td {
+  padding: 8px 6px;
+  text-align: start;
+  border-top: 1px solid rgba(180, 174, 250, 0.16);
+  vertical-align: middle;
+}
+.ba thead th {
+  border-top: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.ba tbody th {
+  font-weight: 650;
+}
+.ba__goal {
+  font-weight: 500;
+  opacity: 0.75;
+}
+.report__transfer {
+  border-inline-start: 3px solid var(--moss-600);
+  padding-inline-start: 16px;
+}
+.trace__item.is-lesson .trace__mark {
+  background: var(--moss-100);
+  color: var(--moss-700);
+}
+.trace__meta .kindtag {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+}
+
+/* Overview: a compact entry panel and a larger map */
+@media (min-width: 1100px) {
+  .dash {
+    align-items: start;
+    grid-template-areas:
+      'lead lead lead lead lead map map map map map map map'
+      'stats stats stats stats stats stats stats stats stats stats stats stats'
+      'journey journey journey journey journey journey journey practice practice practice practice practice'
+      'recent recent recent recent recent recent net net net net net net';
+  }
+}
+.dash__lead {
+  padding: 24px;
+}
+.dash__lead .card__title {
+  font-size: clamp(1.25rem, 1.05rem + 0.6vw, 1.625rem);
+}
+
+/* Milestone note sits inside the sidebar, never over the page */
+.side .mtoast-zone {
+  position: static;
+  inset: auto;
+}
+.side .mtoast {
+  padding: 10px;
+  border-radius: 14px;
+  box-shadow: none;
+  background: rgba(180, 174, 250, 0.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cnode__flash,
+  .cedge__trace {
+    display: none;
+  }
+}
+/* Report table fits narrow screens: columns share the width, chips wrap */
+.report > *,
+.report__hero,
+.report__ba {
+  min-width: 0;
+}
+.ba {
+  table-layout: fixed;
+}
+.ba tbody th {
+  width: 40%;
+  overflow-wrap: anywhere;
+}
+.ba .chip {
+  white-space: normal;
+  max-width: 100%;
+}
+@media (max-width: 560px) {
+  .ba {
+    font-size: 0.8125rem;
+  }
+  .ba .chip {
+    font-size: 0.75rem;
+  }
+}
