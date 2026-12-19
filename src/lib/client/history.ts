@@ -1,0 +1,134 @@
+/**
+ * Lessons saved for this browser (GET /api/history), with a copy on the device so
+ * they can be opened offline. The copy holds the lesson map, answers and progress the
+ * server returned; never pasted lesson text or access codes.
+ */
+import { useSyncExternalStore } from 'react';
+import type { Attempt, Lesson, Mode, Session } from './types';
+
+export type HistoryLesson = {
+  id: string;
+  startedAt: string;
+  updatedAt: string;
+  mode: Mode;
+  stage: Session['stage'];
+  lesson: Lesson;
+  attempts: Attempt[];
+  progress: Session['progress'];
+  suspectedGapId: string | null;
+};
+
+export type HistoryState = {
+  lessons: HistoryLesson[];
+  status: 'idle' | 'loading' | 'ok' | 'cached' | 'unavailable';
+  fetchedAt: string | null;
+};
+
+const KEY = 'mindtrace.history.v1';
+const EMPTY: HistoryState = { lessons: [], status: 'idle', fetchedAt: null };
+let state: HistoryState | null = null;
+const listeners = new Set<() => void>();
+
+function valid(x: unknown): x is HistoryLesson {
+  const h = x as HistoryLesson;
+  return (
+    !!h &&
+    typeof h.id === 'string' &&
+    !!h.lesson &&
+    Array.isArray(h.lesson.concepts) &&
+    Array.isArray(h.lesson.edges) &&
+    Array.isArray(h.attempts) &&
+    !!h.progress
+  );
+}
+
+function load(): HistoryState {
+  if (state) return state;
+  state = EMPTY;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const v = JSON.parse(raw) as { lessons?: unknown[]; fetchedAt?: string };
+      const lessons = (v.lessons ?? []).filter(valid);
+      state = { lessons, status: 'cached', fetchedAt: v.fetchedAt ?? null };
+    }
+  } catch {
+    /* no copy on this device */
+  }
+  return state;
+}
+
+function set(next: HistoryState) {
+  state = next;
+  listeners.forEach((f) => f());
+}
+
+let inflight: Promise<void> | null = null;
+
+export function refreshHistory(): Promise<void> {
+  if (inflight) return inflight;
+  const current = load();
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    set({ ...current, status: current.lessons.length ? 'cached' : 'unavailable' });
+    return Promise.resolve();
+  }
+  set({ ...current, status: 'loading' });
+  inflight = fetch('/api/history', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(8000) })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(String(res.status));
+      const data = (await res.json()) as { lessons?: unknown[] };
+      const lessons = (data.lessons ?? []).filter(valid);
+      const fetchedAt = new Date().toISOString();
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ lessons, fetchedAt }));
+      } catch {
+        /* shown now, not kept */
+      }
+      set({ lessons, status: 'ok', fetchedAt });
+    })
+    .catch(() => {
+      const c = load();
+      set({ ...c, status: c.lessons.length ? 'cached' : 'unavailable' });
+    })
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
+}
+
+export function clearHistoryCopy() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* nothing stored */
+  }
+  set(EMPTY);
+}
+
+export function useHistory(): HistoryState {
+  return useSyncExternalStore(
+    (f) => {
+      listeners.add(f);
+      return () => listeners.delete(f);
+    },
+    load,
+    () => EMPTY,
+  );
+}
+
+/** A saved lesson as a read-only Session, for the map and concept views. */
+export function historySession(h: HistoryLesson): Session {
+  return {
+    mode: h.mode,
+    sessionToken: '',
+    lesson: h.lesson,
+    stage: h.stage,
+    question: null,
+    feedback: null,
+    remediation: null,
+    attempts: h.attempts,
+    focusConceptId: null,
+    suspectedGapId: h.suspectedGapId,
+    progress: h.progress,
+  };
+}

@@ -1,11 +1,12 @@
 'use client';
 
-import { Check, CircleHelp, Microscope, RotateCcw } from 'lucide-react';
+import { Check, CircleHelp, CloudOff, Microscope, RotateCcw, Route } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PendingFeedback } from '@/lib/client/storage';
 import type { Question, Session } from '@/lib/client/types';
-import { conceptLabel, KIND_LABEL, statusSentence } from '@/lib/client/vocabulary';
+import { useT, type Messages } from '@/lib/client/i18n';
+import { conceptLabel } from '@/lib/client/vocabulary';
 import { MathText } from './MathText';
 import { Button } from './ui';
 
@@ -18,44 +19,30 @@ const KIND_ICON = {
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 /** What happens after the learner presses Continue, read from the server's response. */
-function nextStep(session: Session, pending: PendingFeedback) {
+function nextStep(t: Messages, session: Session, pending: PendingFeedback) {
   const submittedConcept = pending.question.conceptId;
   if (session.stage === 'remediation') {
     const gap = conceptLabel(session, session.remediation?.conceptId ?? session.suspectedGapId);
-    return {
-      note: gap
-        ? `Your answers point to ${gap} as the place to strengthen. A short lesson comes next.`
-        : 'A short lesson comes next.',
-      action: 'Open the mini-lesson',
-    };
+    return { note: gap ? t.q.noteGap(gap) : t.q.noteLesson, action: t.q.actOpenLesson };
   }
   if (session.stage === 'complete') {
-    return { note: 'That was the last question in this session.', action: 'See your learning trace' };
+    return { note: t.q.noteLast, action: t.q.actReport };
   }
   const next = session.question;
-  if (!next) return { note: '', action: 'Continue' };
+  if (!next) return { note: '', action: t.q.actContinue };
   if (next.kind === 'probe' && !pending.feedback.isCorrect) {
-    return {
-      note: "Let's check a prerequisite before deciding where the difficulty is.",
-      action: 'Check the prerequisite',
-    };
+    return { note: t.q.noteProbe, action: t.q.actProbe };
   }
   if (next.kind === 'probe') {
-    return { note: `Next, a check on ${conceptLabel(session, next.conceptId)}.`, action: 'Next question' };
+    return { note: t.q.noteProbeNext(conceptLabel(session, next.conceptId)), action: t.q.actNext };
   }
   if (next.kind === 'retest' && next.conceptId === submittedConcept) {
-    return {
-      note: `One more question on ${conceptLabel(session, next.conceptId)} to confirm it holds.`,
-      action: 'Next question',
-    };
+    return { note: t.q.noteOneMore(conceptLabel(session, next.conceptId)), action: t.q.actNext };
   }
   if (next.kind === 'retest') {
-    return {
-      note: `Next, back to ${conceptLabel(session, next.conceptId)}.`,
-      action: 'Next question',
-    };
+    return { note: t.q.noteBackTo(conceptLabel(session, next.conceptId)), action: t.q.actNext };
   }
-  return { note: '', action: 'Next question' };
+  return { note: '', action: t.q.actNext };
 }
 
 export function QuestionCard({
@@ -63,6 +50,7 @@ export function QuestionCard({
   question,
   pending,
   busy,
+  queuedOptionId = null,
   onSubmit,
   onContinue,
 }: {
@@ -70,9 +58,12 @@ export function QuestionCard({
   question: Question;
   pending: PendingFeedback | null;
   busy: boolean;
+  /** An answer saved offline for this question, waiting for the connection. */
+  queuedOptionId?: string | null;
   onSubmit: (optionId: string) => void;
   onContinue: () => void;
 }) {
+  const t = useT();
   const reduce = useReducedMotion();
   const groupName = useId();
   const [choice, setChoice] = useState<string | null>(null);
@@ -81,7 +72,7 @@ export function QuestionCard({
   const feedbackBoxRef = useRef<HTMLElement>(null);
 
   const submitted = pending && pending.question.id === question.id ? pending : null;
-  const selected = submitted ? submitted.selectedOptionId : choice;
+  const selected = submitted ? submitted.selectedOptionId : (queuedOptionId ?? choice);
 
   // Each question mounts fresh (keyed by id): bring focus to it unless feedback is showing.
   useEffect(() => {
@@ -99,24 +90,25 @@ export function QuestionCard({
 
   const Icon = KIND_ICON[question.kind];
   const questionNumber = submitted ? session.progress.answered : session.progress.answered + 1;
-  const step = submitted ? nextStep(session, submitted) : null;
+  const step = submitted ? nextStep(t, session, submitted) : null;
   const fb = submitted?.feedback;
-  const tells = submitted ? statusSentence(session, question.conceptId) : '';
+  const shownConcept = session.lesson.concepts.find((c) => c.id === question.conceptId);
+  const tells = submitted && shownConcept ? t.tells(shownConcept.label, shownConcept.status) : '';
 
   return (
     <article className="qcard" aria-labelledby="q-concept">
       <header className="qcard__head">
         <span className={`kindtag kindtag--${question.kind}`}>
           <Icon size={15} aria-hidden="true" />
-          {KIND_LABEL[question.kind]}
+          {t.kind[question.kind]}
         </span>
-        <span className="qcard__count">Question {Math.max(1, questionNumber)}</span>
+        <span className="qcard__count">{t.q.number(Math.max(1, questionNumber))}</span>
       </header>
 
       <h2 id="q-concept" className="qcard__concept" tabIndex={-1} ref={headingRef}>
         {conceptLabel(session, question.conceptId)}
       </h2>
-      <p className="qcard__prompt" id={`${groupName}-prompt`}>
+      <p className="qcard__prompt" id={`${groupName}-prompt`} dir="auto">
         <MathText text={question.prompt} />
       </p>
 
@@ -126,8 +118,12 @@ export function QuestionCard({
           if (choice && !busy && !submitted) onSubmit(choice);
         }}
       >
-        <fieldset className="options" disabled={!!submitted || busy} aria-describedby={`${groupName}-prompt`}>
-          <legend className="sr-only">Choose one answer</legend>
+        <fieldset
+          className="options"
+          disabled={!!submitted || busy || !!queuedOptionId}
+          aria-describedby={`${groupName}-prompt`}
+        >
+          <legend className="sr-only">{t.q.choose}</legend>
           {question.options.map((opt, i) => {
             const isSelected = selected === opt.id;
             const isCorrect = !!fb && fb.correctOptionId === opt.id;
@@ -152,11 +148,7 @@ export function QuestionCard({
                 {fb && (isCorrect || isSelected) ? (
                   <span className="option__tag">
                     {isCorrect ? <Check size={14} aria-hidden="true" /> : null}
-                    {isCorrect && isSelected
-                      ? 'Your answer, correct'
-                      : isCorrect
-                        ? 'Correct answer'
-                        : 'Your answer'}
+                    {isCorrect && isSelected ? t.q.yourAnswerCorrect : isCorrect ? t.q.correctAnswer : t.q.yourAnswer}
                   </span>
                 ) : null}
               </label>
@@ -164,12 +156,20 @@ export function QuestionCard({
           })}
         </fieldset>
 
-        {!submitted ? (
+        {queuedOptionId && !submitted ? (
+          <div className="queued" role="status">
+            <CloudOff size={18} aria-hidden="true" />
+            <div>
+              <p className="queued__title">{t.q.queuedTitle}</p>
+              <p className="queued__body">{t.q.queuedBody}</p>
+            </div>
+          </div>
+        ) : !submitted ? (
           <div className="qcard__actions">
-            <Button type="submit" disabled={!choice} busy={busy} busyLabel="Checking your answer">
-              Submit answer
+            <Button type="submit" disabled={!choice} busy={busy} busyLabel={t.q.checking}>
+              {t.q.submit}
             </Button>
-            {!choice && !busy ? <span className="hint">Choose an answer to submit.</span> : null}
+            {!choice && !busy ? <span className="hint">{t.q.chooseHint}</span> : null}
           </div>
         ) : null}
       </form>
@@ -187,14 +187,17 @@ export function QuestionCard({
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
             <h3 id="fb-title" className="feedback__title" tabIndex={-1} ref={feedbackRef}>
-              {fb.isCorrect ? 'That’s right' : 'Not quite'}
+              <span className="feedback__medal" aria-hidden="true">
+                {fb.isCorrect ? <Check size={18} strokeWidth={2.6} /> : <Route size={18} strokeWidth={2.2} />}
+              </span>
+              {fb.isCorrect ? t.q.right : t.q.notQuite}
             </h3>
-            <p className="feedback__text">
+            <p className="feedback__text" dir="auto">
               <MathText text={fb.explanation} />
             </p>
             {tells ? (
               <p className="feedback__evidence">
-                <span className="feedback__evidence-label">What this tells us</span>
+                <span className="feedback__evidence-label">{t.q.tellsLabel}</span>
                 {tells}
               </p>
             ) : null}

@@ -5,7 +5,16 @@ import { MarkerType, ReactFlow, ReactFlowProvider, type Edge as FlowEdge } from 
 import { useMemo } from 'react';
 import { layoutConcepts, type Direction } from '@/lib/client/graph-layout';
 import type { Concept, Edge } from '@/lib/client/types';
-import { canvasHeight, fitPadding, nodeTypes, useContainerWidth, type ConceptNodeType } from './LearningMap';
+import { useT } from '@/lib/client/i18n';
+import {
+  canvasHeight,
+  edgeTypes,
+  fitPadding,
+  mirrorPositions,
+  nodeTypes,
+  useContainerWidth,
+  type ConceptNodeType,
+} from './LearningMap';
 
 // The algebra demo's real concept graph, shown with example states to explain how a map
 // reads. It is static: no learner data, and the caption says so.
@@ -22,12 +31,17 @@ const EDGES: Edge[] = [
   { from: 'inverse', to: 'solving' },
 ];
 
-const EDGE_ON_DARK = { base: '#8FB5A4', gap: '#F2B544' };
+const EDGE_ON_DARK = { base: '#5CCB9F', gap: '#F4B740' };
 
 export function PreviewMap() {
+  const t = useT();
+  const rtl = t.dir === 'rtl';
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>();
   const direction: Direction = width > 0 && width < 520 ? 'TB' : 'LR';
-  const positions = useMemo(() => layoutConcepts(CONCEPTS, EDGES, direction), [direction]);
+  const positions = useMemo(
+    () => mirrorPositions(layoutConcepts(CONCEPTS, EDGES, direction), rtl),
+    [direction, rtl],
+  );
   const nodes = useMemo<ConceptNodeType[]>(
     () =>
       positions.map((p) => ({
@@ -35,29 +49,35 @@ export function PreviewMap() {
         type: 'concept',
         position: { x: p.x, y: p.y },
         data: {
-          concept: CONCEPTS.find((c) => c.id === p.id)!,
+          concept: (() => {
+            const c = CONCEPTS.find((x) => x.id === p.id)!;
+            return { ...c, label: t.landing.previewConcepts[c.id] ?? c.label };
+          })(),
           focused: p.id === 'distribution',
           isTarget: p.id === 'solving',
           direction,
+          rtl,
         },
         draggable: false,
         selectable: false,
         focusable: false,
       })),
-    [positions, direction],
+    [positions, direction, rtl, t],
   );
   const edges = useMemo<FlowEdge[]>(
     () =>
       EDGES.map((e) => {
         const gap = e.from === 'distribution';
-        const color = gap ? EDGE_ON_DARK.gap : EDGE_ON_DARK.base;
+        const color = gap ? EDGE_ON_DARK.gap : e.to === 'distribution' ? '#B4AEFA' : EDGE_ON_DARK.base;
         return {
           id: `${e.from}->${e.to}`,
           source: e.from,
           target: e.to,
+          type: 'beam',
           selectable: false,
           focusable: false,
-          style: { stroke: color, strokeWidth: gap ? 2.2 : 1.6 },
+          data: { pulse: gap ? 'back' : e.to === 'distribution' ? 'forward' : undefined, color },
+          style: { stroke: color, strokeWidth: gap || e.to === 'distribution' ? 2.4 : 1.8 },
           markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
         };
       }),
@@ -76,10 +96,11 @@ export function PreviewMap() {
         {width > 0 ? (
         <ReactFlowProvider>
           <ReactFlow
-            key={direction}
+            key={`${direction}-${t.locale}`}
             defaultNodes={nodes}
             defaultEdges={edges}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             fitView
             fitViewOptions={{ padding: direction === 'TB' ? fitPadding('TB') : 0.08, maxZoom: 1 }}
             nodesDraggable={false}
@@ -98,9 +119,8 @@ export function PreviewMap() {
         ) : null}
       </div>
       <figcaption className="preview__caption">
-        <span className="preview__tag">Example map</span>
-        The algebra demo’s map with example states: a missed equation traced back to distribution. Your
-        own map starts unchecked and changes only with your answers.
+        <span className="preview__tag">{t.landing.previewTag}</span>
+        {t.landing.previewCaption}
       </figcaption>
     </figure>
   );

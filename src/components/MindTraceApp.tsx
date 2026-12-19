@@ -4,24 +4,39 @@ import { MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as api from '@/lib/client/api';
 import { ApiError } from '@/lib/client/api';
-import {
-  clearProgress,
-  loadProgress,
-  saveProgress,
-  type PendingFeedback,
-} from '@/lib/client/storage';
+import { clearHistoryCopy, refreshHistory } from '@/lib/client/history';
+import { useDocumentLocale, useT } from '@/lib/client/i18n';
+import { bumpProgress, clearDays } from '@/lib/client/milestones';
+import { clearRuns } from '@/lib/client/practice-run';
+import { isOffline, startPwa } from '@/lib/client/pwa';
+import { clearQueued, loadQueued, saveQueued, type QueuedStep } from '@/lib/client/queue';
+import { navigate, useRoute } from '@/lib/client/route';
+import { clearProgress, loadProgress, saveProgress, type PendingFeedback } from '@/lib/client/storage';
 import type { Session } from '@/lib/client/types';
+import { AppShell } from './AppShell';
+import {
+  DiagnosticView,
+  LearningView,
+  MapView,
+  OverviewView,
+  ProgressView,
+  SettingsView,
+  type AppApi,
+} from './AppViews';
+import { ConnectionToast } from './Chrome';
 import { Landing, type LiveStatus } from './Landing';
-import { Workspace, type ActionError, type Retry } from './Workspace';
-
-type View = { kind: 'boot' } | { kind: 'landing'; openLive: boolean } | { kind: 'workspace' };
+import { PracticeView } from './PracticeView';
+import type { ActionError, Retry } from './Workspace';
 
 function toApiError(e: unknown): ApiError {
   return e instanceof ApiError ? e : new ApiError('UNKNOWN', 'Something went wrong. Try again.');
 }
 
 export function MindTraceApp() {
-  const [view, setView] = useState<View>({ kind: 'boot' });
+  const t = useT();
+  useDocumentLocale();
+  const route = useRoute();
+  const [booted, setBooted] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [pending, setPending] = useState<PendingFeedback | null>(null);
   const [saved, setSaved] = useState<boolean | null>(null);
@@ -30,7 +45,11 @@ export function MindTraceApp() {
   const [sampleBusy, setSampleBusy] = useState(false);
   const [sampleError, setSampleError] = useState<ApiError | null>(null);
   const [status, setStatus] = useState<LiveStatus>({ kind: 'loading' });
+  const [queued, setQueued] = useState<QueuedStep | null>(null);
+  const [openLive, setOpenLive] = useState(false);
   const inFlight = useRef(false);
+
+  useEffect(() => startPwa(), []);
 
   // Restore progress saved on this device after hydration (refresh keeps you where you were).
   useEffect(() => {
@@ -40,12 +59,14 @@ export function MindTraceApp() {
     if (result.kind === 'ok') {
       setSession(result.data.session);
       setPending(result.data.pending);
+      setQueued(loadQueued(result.data.session.sessionToken));
       setSaved(true);
-      setView({ kind: 'workspace' });
+      // Opening the app with no section in the address goes back to your dashboard.
+      if (!window.location.hash) navigate('overview');
     } else {
       setSaved(result.kind === 'unavailable' ? false : null);
-      setView({ kind: 'landing', openLive: false });
     }
+    setBooted(true);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
@@ -69,13 +90,23 @@ export function MindTraceApp() {
     setSaved(saveProgress({ session: next, pending: nextPending }));
   }, []);
 
+  /** Keep a step for later when the device is offline. */
+  const queue = useCallback((token: string, step: QueuedStep) => {
+    saveQueued(token, step);
+    setQueued(step);
+    setActionError(null);
+  }, []);
+
   const enterSession = useCallback(
     (next: Session) => {
       clearProgress();
+      clearQueued();
+      setQueued(null);
       commit(next, null);
       setActionError(null);
-      setView({ kind: 'workspace' });
-      window.scrollTo({ top: 0 });
+      setOpenLive(false);
+      navigate('diagnostic');
+      void refreshHistory();
     },
     [commit],
   );
@@ -90,14 +121,15 @@ export function MindTraceApp() {
       enterSession(await api.analyze({ mode: 'sample' }));
     } catch (e) {
       const err = toApiError(e);
-      if (view.kind === 'workspace') setActionError({ error: err, retry: { kind: 'sample' } });
+      // "Practice again" on a finished report shows the error in place; elsewhere, near the button.
+      if (session) setActionError({ error: err, retry: { kind: 'sample' } });
       else setSampleError(err);
     } finally {
       inFlight.current = false;
       setSampleBusy(false);
       setBusy(false);
     }
-  }, [enterSession, view.kind]);
+  }, [enterSession, session]);
 
   const analyzeLive = useCallback(
     async (text: string, accessCode: string | undefined, signal: AbortSignal) => {
@@ -116,6 +148,10 @@ export function MindTraceApp() {
     async (optionId: string) => {
       if (!session?.question || inFlight.current || pending) return;
       const question = session.question;
+      if (isOffline()) {
+        queue(session.sessionToken, { kind: 'answer', optionId });
+        return;
+      }
       inFlight.current = true;
       setBusy(true);
       setActionError(null);
@@ -125,15 +161,20 @@ export function MindTraceApp() {
           questionId: question.id,
           optionId,
         });
+        clearQueued();
+        setQueued(null);
         commit(next, next.feedback ? { question, selectedOptionId: optionId, feedback: next.feedback } : null);
+        bumpProgress();
       } catch (e) {
-        setActionError({ error: toApiError(e), retry: { kind: 'answer', optionId } });
+        const err = toApiError(e);
+        if (err.code === 'NETWORK_ERROR' && isOffline()) queue(session.sessionToken, { kind: 'answer', optionId });
+        else setActionError({ error: err, retry: { kind: 'answer', optionId } });
       } finally {
         inFlight.current = false;
         setBusy(false);
       }
     },
-    [session, pending, commit],
+    [session, pending, commit, queue],
   );
 
   const continueAfterFeedback = useCallback(() => {
@@ -144,18 +185,27 @@ export function MindTraceApp() {
 
   const startRetest = useCallback(async () => {
     if (!session || session.stage !== 'remediation' || inFlight.current) return;
+    if (isOffline()) {
+      queue(session.sessionToken, { kind: 'continue' });
+      return;
+    }
     inFlight.current = true;
     setBusy(true);
     setActionError(null);
     try {
-      commit(await api.continueSession({ sessionToken: session.sessionToken }), null);
+      const next = await api.continueSession({ sessionToken: session.sessionToken });
+      clearQueued();
+      setQueued(null);
+      commit(next, null);
     } catch (e) {
-      setActionError({ error: toApiError(e), retry: { kind: 'continue' } });
+      const err = toApiError(e);
+      if (err.code === 'NETWORK_ERROR' && isOffline()) queue(session.sessionToken, { kind: 'continue' });
+      else setActionError({ error: err, retry: { kind: 'continue' } });
     } finally {
       inFlight.current = false;
       setBusy(false);
     }
-  }, [session, commit]);
+  }, [session, commit, queue]);
 
   const retry = useCallback(
     (r: Retry) => {
@@ -166,59 +216,117 @@ export function MindTraceApp() {
     [startSample, submitAnswer, startRetest],
   );
 
+  // Back online: send the step that was kept on this device.
+  useEffect(() => {
+    if (!queued) return;
+    const flush = () => retry(queued);
+    window.addEventListener('online', flush);
+    if (navigator.onLine) flush();
+    return () => window.removeEventListener('online', flush);
+  }, [queued, retry]);
+
+  // Saved history refreshes when the connection returns.
+  useEffect(() => {
+    const onOnline = () => void refreshHistory();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
   const newLesson = useCallback((opts?: { openLive?: boolean }) => {
     clearProgress();
+    clearQueued();
+    setQueued(null);
     setSession(null);
     setPending(null);
     setActionError(null);
     setSampleError(null);
     setSaved(null);
-    setView({ kind: 'landing', openLive: !!opts?.openLive });
-    window.scrollTo({ top: 0 });
+    setOpenLive(!!opts?.openLive);
+    navigate('diagnostic');
   }, []);
 
+  const clearDevice = useCallback(() => {
+    clearProgress();
+    clearQueued();
+    clearRuns();
+    clearHistoryCopy();
+    clearDays();
+    setQueued(null);
+    setSession(null);
+    setPending(null);
+    setActionError(null);
+    setSaved(null);
+  }, []);
+
+  const app: AppApi = {
+    session,
+    pending,
+    saved,
+    busy,
+    actionError,
+    queued,
+    sampleBusy,
+    sampleError,
+    live: status,
+    openLive,
+    startSample: () => void startSample(),
+    analyzeLive,
+    submitAnswer: (id) => void submitAnswer(id),
+    continueAfterFeedback,
+    startRetest: () => void startRetest(),
+    retry,
+    dismissError: () => setActionError(null),
+    newLesson,
+    clearDevice,
+  };
+
   let content: ReactNode = null;
-  if (view.kind === 'workspace' && session) {
-    content = (
-      <Workspace
-        session={session}
-        pending={pending}
-        saved={saved}
-        busy={busy}
-        actionError={actionError}
-        onSubmitAnswer={(id) => void submitAnswer(id)}
-        onContinue={continueAfterFeedback}
-        onStartRetest={() => void startRetest()}
-        onPracticeAgain={() => void startSample()}
-        onNewLesson={newLesson}
-        onHome={() => setView({ kind: 'landing', openLive: false })}
-        onRetry={retry}
-        onDismissError={() => setActionError(null)}
-      />
-    );
-  } else if (view.kind === 'landing') {
+  if (booted && route === 'landing') {
     content = (
       <Landing
-        key={view.openLive ? 'live' : 'home'}
         status={status}
-        resumable={session && session.stage !== 'complete' ? session : null}
-        openLiveInitially={view.openLive}
+        resumable={session}
         sampleBusy={sampleBusy}
         sampleError={sampleError}
         onStartSample={() => void startSample()}
         onAnalyze={analyzeLive}
-        onResume={() => setView({ kind: 'workspace' })}
+        onResume={() => navigate('diagnostic')}
         onDiscard={() => newLesson()}
+        onPractice={() => navigate('practice')}
+        onOpenApp={() => navigate('overview')}
       />
+    );
+  } else if (booted) {
+    const view =
+      route === 'overview' ? (
+        <OverviewView app={app} />
+      ) : route === 'learning' ? (
+        <LearningView app={app} />
+      ) : route === 'map' ? (
+        <MapView app={app} />
+      ) : route === 'diagnostic' ? (
+        <DiagnosticView key={openLive ? 'live' : 'start'} app={app} />
+      ) : route === 'practice' ? (
+        <PracticeView />
+      ) : route === 'progress' ? (
+        <ProgressView app={app} />
+      ) : (
+        <SettingsView app={app} />
+      );
+    content = (
+      <AppShell route={route} session={session}>
+        {view}
+      </AppShell>
     );
   }
 
   return (
     <MotionConfig reducedMotion="user">
       <a className="skiplink" href="#main">
-        Skip to content
+        {t.common.skip}
       </a>
       {content}
+      <ConnectionToast />
     </MotionConfig>
   );
 }

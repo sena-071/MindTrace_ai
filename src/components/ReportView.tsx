@@ -1,59 +1,46 @@
 'use client';
 
 import { Check, Printer, X } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Concept, ConceptStatus, Session } from '@/lib/client/types';
-import { conceptLabel, evidenceDetail, KIND_LABEL } from '@/lib/client/vocabulary';
+import { useT } from '@/lib/client/i18n';
+import { conceptLabel, evidenceDetail } from '@/lib/client/vocabulary';
+
+type Translator = ReturnType<typeof useT>;
 import { MathText } from './MathText';
-import { Button, StatusChip } from './ui';
+import { Button, StatusChip, StatusIcon } from './ui';
 
-type Change = { concept: Concept; before: string; after: string };
+type Change = { concept: Concept; text: string };
 
-const list = (items: string[]) => new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(items);
-const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-
-/** Concepts where the evidence moved from incorrect to correct (or back), from attempts only. */
-function changesFrom(session: Session): Change[] {
+/** Concepts where the evidence moved from incorrect to correct, from attempts only. */
+function changesFrom(t: Translator, session: Session): Change[] {
   const out: Change[] = [];
   for (const concept of session.lesson.concepts) {
     const list = session.attempts.filter((a) => a.conceptId === concept.id);
     if (list.length < 2) continue;
     const firstMiss = list.findIndex((a) => !a.isCorrect);
     if (firstMiss === -1) continue;
-    const laterHit = list.slice(firstMiss + 1).some((a) => a.isCorrect);
-    if (laterHit) {
-      out.push({
-        concept,
-        before: `incorrect on the ${KIND_LABEL[list[firstMiss].kind].toLowerCase()}`,
-        after: `answered correctly ${times(list.slice(firstMiss + 1).filter((a) => a.isCorrect).length)} after that`,
-      });
+    const later = list.slice(firstMiss + 1).filter((a) => a.isCorrect).length;
+    if (later > 0) {
+      out.push({ concept, text: t.report.changeText(t.kindInSentence[list[firstMiss].kind], later) });
     }
   }
   return out;
 }
 
-function recommendation(session: Session): string {
+function recommendation(t: Translator, session: Session): string {
   const { concepts, targetConceptId } = session.lesson;
   const by = (s: ConceptStatus) => concepts.filter((c) => c.status === s);
   const target = concepts.find((c) => c.id === targetConceptId);
   const gaps = by('suspected_gap');
   const learning = by('learning');
   const unassessed = by('unassessed');
+  const names = (cs: Concept[]) => t.list(cs.map((c) => c.label));
 
-  if (gaps.length) {
-    return `Practice ${list(gaps.map((c) => c.label))} a little more, then return to ${
-      target?.label ?? 'the main goal'
-    }. The evidence still points there.`;
-  }
-  if (learning.length) {
-    return `Keep practicing ${list(learning.map((c) => c.label))}. You have some correct answers there, but not enough yet to call it mastered.`;
-  }
-  if (unassessed.length) {
-    return `No suspected gap was detected in this session. ${list(unassessed.map((c) => c.label))} ${
-      unassessed.length === 1 ? 'was' : 'were'
-    } not checked, so a new session can cover ${unassessed.length === 1 ? 'it' : 'them'}.`;
-  }
-  return 'No suspected gap was detected in this session. Try a harder problem on the same topic to keep it fresh.';
+  if (gaps.length) return t.report.recGaps(names(gaps), target ? t.list([target.label]) : t.report.mainGoal);
+  if (learning.length) return t.report.recLearning(names(learning));
+  if (unassessed.length) return t.report.recUnassessed(names(unassessed), unassessed.length);
+  return t.report.recNone;
 }
 
 export function ReportView({
@@ -69,49 +56,67 @@ export function ReportView({
   onNewLesson: () => void;
   busy: boolean;
 }) {
+  const t = useT();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     headingRef.current?.focus();
   }, []);
 
   const { concepts } = session.lesson;
-  const changes = useMemo(() => changesFrom(session), [session]);
+  const changes = changesFrom(t, session);
   const groups: { title: string; statuses: ConceptStatus[] }[] = [
-    { title: 'Mastered in this session', statuses: ['mastered'] },
-    { title: 'Needs practice', statuses: ['suspected_gap', 'learning'] },
-    { title: 'Still unassessed', statuses: ['unassessed'] },
+    { title: t.report.gMastered, statuses: ['mastered'] },
+    { title: t.report.gPractice, statuses: ['suspected_gap', 'learning'] },
+    { title: t.report.gUnassessed, statuses: ['unassessed'] },
   ];
 
   return (
     <article className="report" aria-labelledby="report-title">
-      <h2 id="report-title" className="report__title" tabIndex={-1} ref={headingRef}>
-        Your learning trace
-      </h2>
-      <p className="report__summary">
-        You answered {session.progress.answered}{' '}
-        {session.progress.answered === 1 ? 'question' : 'questions'}.{' '}
-        {session.progress.mastered} of {session.progress.total} concepts are marked mastered for
-        this session.
-      </p>
+      <header className="report__hero">
+        <h2 id="report-title" className="report__title" tabIndex={-1} ref={headingRef}>
+          {t.report.title}
+        </h2>
+        <p className="report__summary">
+          {t.report.summary(session.progress.answered, session.progress.mastered, session.progress.total)}
+        </p>
+        <div className="report__meter" aria-hidden="true">
+          <p className="report__figure">
+            <span className="report__big">{t.num(session.progress.mastered)}</span>
+            <span className="report__of">{t.report.ofMastered(session.progress.total)}</span>
+          </p>
+          <div className="report__bar">
+            {concepts.map((c) => (
+              <span key={c.id} className={`report__seg report__seg--${c.status}`} title={`${c.label}: ${t.status[c.status]}`} />
+            ))}
+          </div>
+          <ul className="report__tally">
+            {(['mastered', 'learning', 'suspected_gap', 'unassessed'] as ConceptStatus[]).map((st) => (
+              <li key={st} className={`report__tally-item report__tally-item--${st}`}>
+                <StatusIcon status={st} size={14} />
+                {t.status[st]}
+                <strong>{concepts.filter((c) => c.status === st).length}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </header>
 
       <section className="report__next" aria-labelledby="next-title">
-        <h3 id="next-title">Next step</h3>
-        <p>{recommendation(session)}</p>
+        <h3 id="next-title">{t.report.next}</h3>
+        <p>{recommendation(t, session)}</p>
       </section>
 
       {changes.length > 0 ? (
         <section className="report__block" aria-labelledby="changed-title">
-          <h3 id="changed-title">What changed</h3>
+          <h3 id="changed-title">{t.report.changed}</h3>
           <ul className="changes">
             {changes.map((c) => (
               <li key={c.concept.id} className="change">
-                <button type="button" className="change__name" onClick={() => onSelectConcept(c.concept.id)}>
+                <button type="button" className="change__name" dir="auto" onClick={() => onSelectConcept(c.concept.id)}>
                   {c.concept.label}
                 </button>
                 <StatusChip status={c.concept.status} size="sm" />
-                <p className="change__text">
-                  First {c.before}, then {c.after}.
-                </p>
+                <p className="change__text">{c.text}</p>
               </li>
             ))}
           </ul>
@@ -120,7 +125,7 @@ export function ReportView({
 
       <section className="report__block" aria-labelledby="groups-title">
         <h3 id="groups-title" className="sr-only">
-          Concepts by state
+          {t.report.byState}
         </h3>
         <div className="groups">
           {groups.map((g) => {
@@ -133,7 +138,7 @@ export function ReportView({
                   {list.map((c) => (
                     <li key={c.id}>
                       <button type="button" className="group__item" onClick={() => onSelectConcept(c.id)}>
-                        <span>{c.label}</span>
+                        <span dir="auto">{c.label}</span>
                         <StatusChip status={c.status} size="sm" />
                       </button>
                     </li>
@@ -146,9 +151,9 @@ export function ReportView({
       </section>
 
       <section className="report__block" aria-labelledby="trace-title">
-        <h3 id="trace-title">Every answer, in order</h3>
+        <h3 id="trace-title">{t.report.trace}</h3>
         {session.attempts.length === 0 ? (
-          <p className="muted">No answers were recorded in this session.</p>
+          <p className="muted">{t.report.traceNone}</p>
         ) : (
           <ol className="trace">
             {session.attempts.map((a, i) => (
@@ -158,8 +163,8 @@ export function ReportView({
                 </span>
                 <div className="trace__body">
                   <p className="trace__meta">
-                    <strong>{a.isCorrect ? 'Correct' : 'Not correct'}</strong>
-                    <span>{conceptLabel(session, a.conceptId)}</span>
+                    <strong>{a.isCorrect ? t.common.correct : t.common.notCorrect}</strong>
+                    <span dir="auto">{conceptLabel(session, a.conceptId)}</span>
                   </p>
                   <p className="trace__text">
                     <MathText text={evidenceDetail(session, a)} />
@@ -173,15 +178,15 @@ export function ReportView({
 
       <div className="report__actions">
         {onPracticeAgain ? (
-          <Button onClick={onPracticeAgain} busy={busy} busyLabel="Starting">
-            Practice again
+          <Button onClick={onPracticeAgain} busy={busy} busyLabel={t.report.starting}>
+            {t.report.practiceAgain}
           </Button>
         ) : null}
         <Button variant={onPracticeAgain ? 'secondary' : 'primary'} onClick={onNewLesson}>
-          Analyze a new lesson
+          {t.report.analyzeNew}
         </Button>
         <Button variant="quiet" onClick={() => window.print()} icon={<Printer size={16} aria-hidden="true" />}>
-          Print
+          {t.report.print}
         </Button>
       </div>
     </article>

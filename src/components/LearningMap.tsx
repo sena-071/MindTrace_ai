@@ -2,7 +2,9 @@
 
 import '@xyflow/react/dist/style.css';
 import {
+  BaseEdge,
   Controls,
+  getBezierPath,
   Handle,
   MarkerType,
   Position,
@@ -10,6 +12,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
   type Edge as FlowEdge,
+  type EdgeProps,
   type Node,
   type NodeChange,
   type NodeProps,
@@ -25,8 +28,10 @@ import {
   type Direction,
 } from '@/lib/client/graph-layout';
 import type { Concept, ConceptStatus, Session } from '@/lib/client/types';
-import { attemptsFor, evidenceDetail, KIND_LABEL, STATUS_HINT, STATUS_LABEL } from '@/lib/client/vocabulary';
+import { useT } from '@/lib/client/i18n';
+import { attemptsFor, evidenceDetail } from '@/lib/client/vocabulary';
 import { MathText } from './MathText';
+import { Burst } from './fx';
 import { StatusChip, StatusIcon } from './ui';
 
 type ConceptNodeData = {
@@ -34,20 +39,46 @@ type ConceptNodeData = {
   focused: boolean;
   isTarget: boolean;
   direction: Direction;
+  /** Right-to-left page: prerequisites sit on the right and arrows run leftwards. */
+  rtl?: boolean;
 };
+
+/** Mirror a layout horizontally for right-to-left reading. */
+export function mirrorPositions<T extends { x: number }>(positions: T[], rtl: boolean): T[] {
+  if (!rtl || positions.length === 0) return positions;
+  const maxX = Math.max(...positions.map((p) => p.x));
+  return positions.map((p) => ({ ...p, x: maxX - p.x }));
+}
+
+function handleSides(direction: Direction, rtl?: boolean) {
+  if (direction === 'TB') return { target: Position.Top, source: Position.Bottom };
+  return rtl ? { target: Position.Right, source: Position.Left } : { target: Position.Left, source: Position.Right };
+}
 export type ConceptNodeType = Node<ConceptNodeData, 'concept'>;
 
 // Hex values mirror the CSS tokens (SVG markers need literal colors).
+// Edges sit on the navy canvas: a quiet slate line by default, lavender into the
+// concept being checked, amber out of a suspected gap, emerald out of a mastered one.
 export const EDGE_COLOR = {
-  base: '#9AA79F',
-  focus: '#1F6B52',
-  gap: '#B7791F',
+  base: '#5C6294',
+  focus: '#B4AEFA',
+  gap: '#F4B740',
+  mastered: '#5CCB9F',
 };
 
 const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<ConceptNodeType>) {
-  const { concept, focused, isTarget, direction } = data;
+  const { concept, focused, isTarget, direction, rtl } = data;
+  const t = useT();
   const reduce = useReducedMotion();
+  const sides = handleSides(direction, rtl);
   const status = concept.status;
+  // A concept that becomes mastered while you watch gets one small celebration.
+  const [prevStatus, setPrevStatus] = useState(status);
+  const [celebrate, setCelebrate] = useState(0);
+  if (prevStatus !== status) {
+    setPrevStatus(status);
+    if (status === 'mastered') setCelebrate((n) => n + 1);
+  }
   return (
     <div
       className={`cnode cnode--${status}${direction === 'TB' ? ' cnode--compact' : ''}${
@@ -56,7 +87,7 @@ const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<Conc
     >
       <Handle
         type="target"
-        position={direction === 'LR' ? Position.Left : Position.Top}
+        position={sides.target}
         isConnectable={false}
         className="cnode__handle"
       />
@@ -73,7 +104,18 @@ const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<Conc
       {focused ? (
         <span className="cnode__flag">
           <Crosshair size={12} aria-hidden="true" />
-          Checking now
+          {t.map.checkingNow}
+        </span>
+      ) : null}
+      {celebrate > 0 ? (
+        <span key={celebrate} className="cnode__celebrate" aria-hidden="true">
+          <motion.span
+            className="cnode__halo"
+            initial={{ opacity: 0.7, scale: 1 }}
+            animate={{ opacity: 0, scale: 1.25 }}
+            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          />
+          <Burst />
         </span>
       ) : null}
       <span className="cnode__status">
@@ -86,18 +128,20 @@ const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<Conc
         >
           <StatusIcon status={status} size={14} />
         </motion.span>
-        {STATUS_LABEL[status]}
+        {t.status[status]}
         {isTarget ? (
           <span className="cnode__goal">
             <Target size={12} aria-hidden="true" />
-            Goal
+            {t.map.goal}
           </span>
         ) : null}
       </span>
-      <span className="cnode__label">{concept.label}</span>
+      <span className="cnode__label" dir="auto">
+        {concept.label}
+      </span>
       <Handle
         type="source"
-        position={direction === 'LR' ? Position.Right : Position.Bottom}
+        position={sides.source}
         isConnectable={false}
         className="cnode__handle"
       />
@@ -106,6 +150,44 @@ const ConceptNode = memo(function ConceptNode({ data, selected }: NodeProps<Conc
 });
 
 export const nodeTypes = { concept: ConceptNode };
+
+type BeamData = { pulse?: 'forward' | 'back'; color?: string };
+
+/**
+ * An edge with a light travelling along it. Into the concept being checked it runs forwards;
+ * out of a suspected gap it runs backwards, from the wrong answer to the missing prerequisite.
+ */
+const BeamEdge = memo(function BeamEdge(props: EdgeProps<FlowEdge<BeamData>>) {
+  const [path] = getBezierPath(props);
+  const pulse = props.data?.pulse;
+  return (
+    <>
+      <BaseEdge id={props.id} path={path} markerEnd={props.markerEnd} style={props.style} />
+      {pulse ? (
+        <g className="cedge__beam" aria-hidden="true">
+          <circle r="7" fill={props.data?.color} opacity="0.22">
+            <animateMotion
+              dur="2.2s"
+              repeatCount="indefinite"
+              path={path}
+              {...(pulse === 'back' ? { keyPoints: '1;0', keyTimes: '0;1', calcMode: 'linear' } : {})}
+            />
+          </circle>
+          <circle r="3.2" fill={props.data?.color}>
+            <animateMotion
+              dur="2.2s"
+              repeatCount="indefinite"
+              path={path}
+              {...(pulse === 'back' ? { keyPoints: '1;0', keyTimes: '0;1', calcMode: 'linear' } : {})}
+            />
+          </circle>
+        </g>
+      ) : null}
+    </>
+  );
+});
+
+export const edgeTypes = { beam: BeamEdge };
 
 export function fitPadding(direction: Direction) {
   return direction === 'TB' ? 0.05 : 0.06;
@@ -161,12 +243,15 @@ export function LearningMap({
   caption?: string;
 }) {
   const { lesson } = session;
+  const t = useT();
+  const rtl = t.dir === 'rtl';
   const [wrapRef, width] = useContainerWidth<HTMLDivElement>();
   const layout = useMemo(
     () => chooseLayout(lesson.concepts, lesson.edges, width || 720),
     [lesson.concepts, lesson.edges, width],
   );
-  const { direction, positions } = layout;
+  const { direction } = layout;
+  const positions = useMemo(() => mirrorPositions(layout.positions, rtl), [layout.positions, rtl]);
 
   const nodes = useMemo<ConceptNodeType[]>(() => {
     const byId = new Map(lesson.concepts.map((c) => [c.id, c]));
@@ -177,16 +262,14 @@ export function LearningMap({
         id: p.id,
         type: 'concept',
         position: { x: p.x, y: p.y },
-        data: { concept, focused, isTarget: p.id === lesson.targetConceptId, direction },
+        data: { concept, focused, isTarget: p.id === lesson.targetConceptId, direction, rtl },
         selected: p.id === selectedId,
         draggable: false,
         connectable: false,
-        ariaLabel: `${concept.label}: ${STATUS_LABEL[concept.status]}${
-          focused ? ', being checked now' : ''
-        }${p.id === lesson.targetConceptId ? ', lesson goal' : ''}. Press Enter for details.`,
+        ariaLabel: t.map.nodeAria(concept.label, t.status[concept.status], focused, p.id === lesson.targetConceptId),
       };
     });
-  }, [positions, lesson.concepts, lesson.targetConceptId, focusId, selectedId, direction]);
+  }, [positions, lesson.concepts, lesson.targetConceptId, focusId, selectedId, direction, rtl, t]);
 
   const edges = useMemo<FlowEdge[]>(() => {
     const status = new Map(lesson.concepts.map((c) => [c.id, c.status]));
@@ -195,16 +278,25 @@ export function LearningMap({
       .map((e) => {
         const touchesFocus = e.from === focusId || e.to === focusId;
         const fromGap = status.get(e.from) === 'suspected_gap';
-        const color = fromGap ? EDGE_COLOR.gap : touchesFocus ? EDGE_COLOR.focus : EDGE_COLOR.base;
+        const fromMastered = status.get(e.from) === 'mastered';
+        const color = fromGap
+          ? EDGE_COLOR.gap
+          : touchesFocus
+            ? EDGE_COLOR.focus
+            : fromMastered
+              ? EDGE_COLOR.mastered
+              : EDGE_COLOR.base;
         return {
           id: `${e.from}->${e.to}`,
           source: e.from,
           target: e.to,
-          type: 'default',
+          type: 'beam',
           selectable: false,
           focusable: false,
+          // A travelling light shows where the evidence is flowing right now.
+          data: { pulse: fromGap ? 'back' : touchesFocus ? 'forward' : undefined, color } satisfies BeamData,
           className: fromGap ? 'cedge cedge--gap' : touchesFocus ? 'cedge cedge--focus' : 'cedge',
-          style: { stroke: color, strokeWidth: fromGap || touchesFocus ? 2.2 : 1.6 },
+          style: { stroke: color, strokeWidth: fromGap || touchesFocus ? 2.4 : 1.8 },
           markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
         };
       });
@@ -231,7 +323,7 @@ export function LearningMap({
   );
 
   const height = layout.height;
-  const signature = `${direction}:${positions.length}:${width}`;
+  const signature = `${direction}:${positions.length}:${width}:${rtl ? 'rtl' : 'ltr'}`;
 
   return (
     <div className="map">
@@ -242,6 +334,7 @@ export function LearningMap({
               nodes={flowNodes}
               edges={edges}
               nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               fitView
               fitViewOptions={{ padding: fitPadding(direction), maxZoom: 1.15 }}
@@ -256,9 +349,18 @@ export function LearningMap({
               panOnDrag
               preventScrolling={false}
               zoomOnDoubleClick={false}
-              aria-label="Concept map. Arrows point from a prerequisite to the concept that builds on it."
+              aria-label={t.map.aria}
+              ariaLabelConfig={{
+                'controls.zoomIn.ariaLabel': t.map.zoomIn,
+                'controls.zoomOut.ariaLabel': t.map.zoomOut,
+                'controls.fitView.ariaLabel': t.map.fit,
+              }}
             >
-              <Controls showInteractive={false} position="bottom-left" orientation="horizontal" />
+              <Controls
+                showInteractive={false}
+                position={rtl ? 'bottom-right' : 'bottom-left'}
+                orientation="horizontal"
+              />
               <AutoFit signature={signature} direction={direction} />
             </ReactFlow>
           </ReactFlowProvider>
@@ -270,14 +372,15 @@ export function LearningMap({
 }
 
 export function MapLegend({ caption }: { caption?: string }) {
+  const t = useT();
   const states: ConceptStatus[] = ['unassessed', 'learning', 'suspected_gap', 'mastered'];
   return (
     <div className="legend">
-      <ul className="legend__states" aria-label="Map key">
+      <ul className="legend__states" aria-label={t.map.key}>
         {states.map((s) => (
           <li key={s} className={`legend__item legend__item--${s}`}>
             <StatusIcon status={s} size={15} />
-            {STATUS_LABEL[s]}
+            {t.status[s]}
           </li>
         ))}
       </ul>
@@ -286,7 +389,7 @@ export function MapLegend({ caption }: { caption?: string }) {
           <path d="M1 5h24" stroke="currentColor" strokeWidth="1.6" />
           <path d="M23 1.5 29 5l-6 3.5z" fill="currentColor" />
         </svg>
-        {caption ?? 'Arrows run from a prerequisite to the idea that builds on it.'}
+        {caption ?? t.map.direction}
       </p>
     </div>
   );
@@ -304,11 +407,12 @@ export function ConceptDetails({
   focusId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const t = useT();
   const concept = session.lesson.concepts.find((c) => c.id === conceptId);
   if (!concept) {
     return (
       <div className="details details--empty">
-        <p>Select a concept on the map to see what it covers and the evidence so far.</p>
+        <p>{t.map.detailsEmpty}</p>
       </div>
     );
   }
@@ -320,26 +424,26 @@ export function ConceptDetails({
   return (
     <section className="details" aria-labelledby="details-title" aria-live="polite">
       <div className="details__head">
-        <h3 id="details-title" className="details__title">
+        <h3 id="details-title" className="details__title" dir="auto">
           {concept.label}
         </h3>
         <StatusChip status={concept.status} size="sm" />
       </div>
-      <p className="details__desc">
+      <p className="details__desc" dir="auto">
         <MathText text={concept.description} />
       </p>
       <p className="details__hint">
-        {STATUS_HINT[concept.status]}
-        {concept.id === focusId ? ' This is the concept being checked now.' : ''}
+        {t.statusHint[concept.status]}
+        {concept.id === focusId ? ` ${t.map.detailsChecking}` : ''}
       </p>
       {(prereqs.length > 0 || dependents.length > 0) && (
         <dl className="details__rel">
           {prereqs.length > 0 && (
             <div>
-              <dt>Builds on</dt>
+              <dt>{t.map.buildsOn}</dt>
               <dd>
                 {prereqs.map((id) => (
-                  <button key={id} type="button" className="linkchip" onClick={() => onSelect(id)}>
+                  <button key={id} type="button" className="linkchip" dir="auto" onClick={() => onSelect(id)}>
                     {label(id)}
                   </button>
                 ))}
@@ -348,10 +452,10 @@ export function ConceptDetails({
           )}
           {dependents.length > 0 && (
             <div>
-              <dt>Needed for</dt>
+              <dt>{t.map.neededFor}</dt>
               <dd>
                 {dependents.map((id) => (
-                  <button key={id} type="button" className="linkchip" onClick={() => onSelect(id)}>
+                  <button key={id} type="button" className="linkchip" dir="auto" onClick={() => onSelect(id)}>
                     {label(id)}
                   </button>
                 ))}
@@ -361,17 +465,17 @@ export function ConceptDetails({
         </dl>
       )}
       <div className="details__evidence">
-        <h4>Evidence from this session</h4>
+        <h4>{t.map.evidence}</h4>
         {evidence.length === 0 ? (
-          <p className="muted">No answers about this concept yet.</p>
+          <p className="muted">{t.map.noAnswers}</p>
         ) : (
           <ul>
             {evidence.map((a, i) => (
               <li key={`${a.questionId}-${i}`} className={a.isCorrect ? 'ev ev--ok' : 'ev ev--miss'}>
                 <span className="ev__mark">
                   {a.isCorrect ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
-                  {a.isCorrect ? 'Correct' : 'Not correct'}
-                  <span className="ev__kind">{KIND_LABEL[a.kind]}</span>
+                  {a.isCorrect ? t.common.correct : t.common.notCorrect}
+                  <span className="ev__kind">{t.kind[a.kind]}</span>
                 </span>
                 <span className="ev__text">
                   <MathText text={evidenceDetail(session, a)} />
@@ -399,6 +503,7 @@ export function ConceptList({
   onSelect: (id: string) => void;
   defaultOpen?: boolean;
 }) {
+  const t = useT();
   const { concepts, edges } = session.lesson;
   const ordered = useMemo(() => {
     const pos = layoutConcepts(concepts, edges, 'LR');
@@ -409,7 +514,7 @@ export function ConceptList({
 
   return (
     <details className="clist" open={defaultOpen}>
-      <summary>Concepts as a list</summary>
+      <summary>{t.map.list}</summary>
       <ol>
         {ordered.map((c) => {
           const pre = prerequisitesOf(c.id, edges);
@@ -426,13 +531,13 @@ export function ConceptList({
                 </span>
                 <span className="clist__main">
                   <span className="clist__label">
-                    {c.label}
-                    {c.id === focusId ? <span className="clist__tag">Checking now</span> : null}
-                    {c.id === session.lesson.targetConceptId ? <span className="clist__tag">Goal</span> : null}
+                    <span dir="auto">{c.label}</span>
+                    {c.id === focusId ? <span className="clist__tag">{t.map.checkingNow}</span> : null}
+                    {c.id === session.lesson.targetConceptId ? <span className="clist__tag">{t.map.goal}</span> : null}
                   </span>
                   <span className="clist__meta">
-                    {STATUS_LABEL[c.status]}.{' '}
-                    {pre.length ? `Builds on ${pre.map(label).join(', ')}.` : 'Starting point.'}
+                    {t.status[c.status]}.{' '}
+                    {pre.length ? t.map.listBuildsOn(pre.map(label)) : t.map.listStart}
                   </span>
                 </span>
               </button>
