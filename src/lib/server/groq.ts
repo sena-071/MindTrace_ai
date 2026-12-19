@@ -31,7 +31,7 @@ to dependent. Every concept must lead to c3, no cycles or duplicates. Keep each 
 For each concept create three distinct independent questions (initial, practice, transfer) with four
 unique short choices. Work out the explanation before supplying the correct answer and three
 incorrect distractors. Verify the calculation. Use symbolic equations and numeric options for math,
-without word problems. Put the rationale only in that item's explanation. No hints in public fields.
+without word problems. Ask for exactly one unknown or computation. For algebra use Solve x + 2 = 5. or Calculate 3 + 4. as prompt formats. End the explanation with the answer. Put the rationale only in that item's explanation. No hints in public fields.
 Give each concept one short mini-lesson with a different worked example. Use plain text.`;
 
 function validate(content: string): Bank | undefined {
@@ -48,6 +48,10 @@ function validate(content: string): Bank | undefined {
         }),
       })),
     });
+    // Mixed equation/story prompts can ask for a different quantity than the key.
+    for (const c of result.concepts) for (const q of c.questions) {
+      if (/\b[a-z]\s*[+\-−*/×÷]\s*\d+\s*=/i.test(q.prompt) && /\bhow many\b/i.test(q.prompt)) return;
+    }
     // Reserve room for the attempt history even with multibyte text.
     if (Buffer.byteLength(JSON.stringify(result)) <= 48000) return result;
   } catch {

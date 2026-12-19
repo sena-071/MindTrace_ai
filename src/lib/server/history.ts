@@ -2,9 +2,10 @@ import "server-only";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import type { Feedback, Session } from "../contracts.ts";
-import { present, type State } from "./engine.ts";
+import { present, replayDemo, start, type State } from "./engine.ts";
 import { json } from "./http.ts";
-import { hasSecret, seal } from "./session.ts";
+import { sample } from "./sample.ts";
+import { hasSecret, openSampleForSync, seal } from "./session.ts";
 import { replay } from "../offline/lesson.mjs";
 
 const lifetime = 90 * 86400;
@@ -63,7 +64,10 @@ async function save(binding: Binding, session: Snapshot) {
     ON CONFLICT (learner_id, lesson_id) DO UPDATE SET
       updated_at = clock_timestamp(), stage = excluded.stage, knowledge_map = excluded.knowledge_map,
       results = excluded.results, progress = excluded.progress, suspected_gap_id = excluded.suspected_gap_id
-    WHERE stored.learner_id = ${owner} AND stored.stage <> 'complete'
+    WHERE stored.learner_id = ${owner} AND stored.mode = excluded.mode
+      AND stored.started_at = excluded.started_at
+      AND stored.knowledge_map->>'targetConceptId' = excluded.knowledge_map->>'targetConceptId'
+      AND stored.stage <> 'complete'
       AND (jsonb_array_length(excluded.results) > jsonb_array_length(stored.results)
            OR (stored.stage = 'remediation' AND excluded.stage = 'question' AND stored.results = excluded.results))
       AND NOT EXISTS (
@@ -97,6 +101,7 @@ export function profileResponse(req: Request) {
 }
 
 export async function syncPractice(req: Request, input: {
+  bank?: "algebra-v1"; base?: string;
   profile: string; id: string; language: string; actions: string[]; started: string;
 }) {
   const owner = configured() ? learner(req) : undefined;
@@ -104,13 +109,23 @@ export async function syncPractice(req: Request, input: {
     return json({ error: { code: "INVALID_PROFILE", message: "Open this practice in the original browser." } }, 403);
   }
   let snapshot;
+  let binding = { owner, id: input.id, started: input.started };
   try {
-    snapshot = replay(input.language, input.actions) as Snapshot;
+    if (input.bank === "algebra-v1") {
+      const state = input.base ? openSampleForSync(input.base) : start("sample", sample);
+      if (state.history) {
+        if (state.history.owner !== owner) return json({ error: { code: "INVALID_PROFILE", message: "Wrong browser." } }, 403);
+        binding = state.history;
+      }
+      snapshot = replayDemo(state, input.actions);
+    } else {
+      snapshot = replay(input.language, input.actions) as Snapshot;
+    }
   } catch {
     return json({ error: { code: "INVALID_INPUT", message: "Invalid practice sequence." } }, 400);
   }
   try {
-    const stored = await save({ owner, id: input.id, started: input.started }, snapshot);
+    const stored = await save(binding, snapshot);
     return stored ? json({ saved: true }) :
       json({ error: { code: "HISTORY_CONFLICT", message: "This practice already has different results." } }, 409);
   } catch {

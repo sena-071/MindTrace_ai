@@ -28,7 +28,7 @@ export function seal(state: State) {
   return token;
 }
 
-export function open(token: string): State {
+function decode(token: string): State {
   try {
     if (token.length > maxToken || !/^[A-Za-z0-9_-]+$/.test(token)) throw invalidSession();
     const bytes = Buffer.from(token, "base64url");
@@ -40,9 +40,23 @@ export function open(token: string): State {
     decipher.setAAD(bytes.subarray(0, 2));
     decipher.setAuthTag(bytes.subarray(14, 30));
     const state: State = JSON.parse(Buffer.concat([decipher.update(bytes.subarray(30)), decipher.final()]).toString("utf8"));
-    if (state.expires <= Date.now() || (sampleOnly && state.mode !== "sample")) throw invalidSession();
+    if (sampleOnly && state.mode !== "sample") throw invalidSession();
     return state;
   } catch {
     throw invalidSession();
   }
+}
+
+export function open(token: string) {
+  const state = decode(token);
+  if (state.expires <= Date.now()) throw invalidSession();
+  return state;
+}
+
+// An older sample can finish offline after expiry. Only accept it for owner-checked
+// replay of bundled content, never for live lessons or renewing a session.
+export function openSampleForSync(token: string) {
+  const state = decode(token);
+  if (state.mode !== "sample") throw invalidSession();
+  return state;
 }

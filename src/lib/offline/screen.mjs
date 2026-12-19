@@ -1,5 +1,5 @@
 import { replay, languages } from "./lesson.mjs";
-import { connect, profile, records, reconcile, write } from "./sync.mjs";
+import { registerWorker, connect, profile, records, reconcile, write } from "./sync.mjs";
 
 const el = id => document.getElementById(id);
 let language = languages.includes(navigator.language.slice(0, 2)) ? navigator.language.slice(0, 2) : "en";
@@ -136,6 +136,7 @@ try {
   const last = localStorage.getItem("mindtrace.language");
   if (languages.includes(last)) language = last;
 } catch { persistent = false; }
+registerWorker().catch(() => {});
 connect();
 // Resolve the browser identity before showing stored results on a shared device.
 if (navigator.onLine && persistent) {
