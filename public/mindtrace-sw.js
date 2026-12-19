@@ -10,7 +10,7 @@
  * - Every other /api/* request goes straight to the network: lessons, answers, history
  *   and Groq results are never cached here.
  */
-const CACHE = 'mindtrace-app-v1';
+const CACHE = 'mindtrace-app-v2';
 const PRACTICE = ['screen.css', 'lesson.mjs', 'screen.mjs', 'sync.mjs'].map((name) => '/api/practice/' + name);
 const SHELL = [
   '/',
@@ -28,7 +28,7 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE)
       // One missing file must not block the rest of the shell.
-      .then((cache) => Promise.all(SHELL.map((url) => cache.add(url).catch(() => undefined))))
+      .then((cache) => Promise.all(SHELL.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => undefined))))
       .then(() => self.skipWaiting()),
   );
 });
