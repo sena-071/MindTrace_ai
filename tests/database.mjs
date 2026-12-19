@@ -87,6 +87,36 @@ async function run() {
   assert.equal(stored[0].lesson.subject, "الجبر");
   assert.equal(stored[0].stage, "complete");
   assert.deepEqual(stored[0].progress, { answered: 6, mastered: 2, total: 3 });
+  const demo = { ...input, id: randomUUID(), bank: "algebra-v1", actions: ["a", "a", "next", "c", "a", "b", "a"] };
+  await call("offline", a.cookie, { ...demo, actions: demo.actions.slice(0, 4) });
+  const partial = (await history(a.cookie)).find(h => h.id === demo.id);
+  assert.equal(partial.progress.mastered, 0);
+  await Promise.all([call("offline", a.cookie, demo), call("offline", a.cookie, demo)]);
+  const resumed = (await history(a.cookie)).filter(h => h.id === demo.id);
+  assert.equal(resumed.length, 1);
+  assert.deepEqual(resumed[0].attempts, s.attempts);
+  assert.deepEqual(resumed[0].progress, s.progress);
+  const invalid = async (data, expected) => {
+    const r = await fetch(origin + "/api/offline", { method: "POST", headers: {
+      Cookie: a.cookie, "Content-Type": "application/json",
+    }, body: JSON.stringify(data), redirect: "error" });
+    assert.equal(r.status, expected);
+  };
+  await invalid({ ...demo, actions: ["next"] }, 400);
+  await invalid({ ...demo, actions: ["c", "b"] }, 409);
+  await invalid({ ...demo, base: b.state.sessionToken }, 403);
+  const legacy = await call("analyze", null, { mode: "sample" });
+  const originalId = (await history(legacy.cookie))[0].id;
+  const prior = await call("answer", legacy.cookie, { ...original, sessionToken: legacy.state.sessionToken });
+  const migrated = { ...demo, id: randomUUID(), profile: (await call("offline", legacy.cookie)).profile,
+    base: prior.sessionToken, actions: demo.actions.slice(1) };
+  await call("offline", legacy.cookie, migrated);
+  await call("offline", legacy.cookie, migrated);
+  const updated = await history(legacy.cookie);
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].id, originalId);
+  assert.deepEqual(updated[0].attempts, s.attempts);
+  console.log("Normal demo replay, duplicate upload, conflict rejection and legacy resume verified.");
   console.log("Offline reconciliation, duplicate delivery and profile mismatch verified.");
   console.log("Neon history, RLS, replay protection, map, six results and mastery verified.");
 }

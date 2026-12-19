@@ -80,15 +80,35 @@ test("offline queue retries after an outage, deduplicates and never submits a di
     device.onLine = true;
     await reconcile();
     assert.equal(posts, 1);
+    data["mindtrace.progress.v1"] = "test-only";
     owner = "b".repeat(64);
     await reconcile();
     assert.equal(records().length, 0);
+    assert.equal(data["mindtrace.progress.v1"], undefined);
     assert.equal(posts, 1);
     owner = "a".repeat(64);
     await Promise.all([reconcile(), reconcile()]);
     await reconcile();
     assert.equal(posts, 2);
     assert.equal(records()[0].saved, journey.length);
+    assert.equal(data["mindtrace.progress.v1"], "test-only");
+    const demo = { id: randomUUID(), bank: "algebra-v1", owner, language: "fr", started: new Date().toISOString(), actions: ["a"] };
+    write(demo);
+    assert.equal(write({ ...demo, actions: ["b"] }), false);
+    let sent = 0;
+    globalThis.fetch = async (_url, init) => {
+      if (init?.method !== "POST") return Response.json({ profile: owner });
+      const upload = JSON.parse(String(init.body));
+      assert.equal(upload.bank, demo.bank);
+      assert.equal(upload.id, demo.id);
+      sent++;
+      if (sent === 1) write({ ...demo, actions: ["a", "a", "next"] });
+      return Response.json({ saved: true });
+    };
+    await reconcile();
+    assert.equal(sent, 2);
+    assert.equal(records(owner, demo.bank)[0].saved, 3);
+    assert.equal(records().length, 1);
   } finally {
     globalThis.fetch = original;
     if (storage) Object.defineProperty(globalThis, "localStorage", storage);
