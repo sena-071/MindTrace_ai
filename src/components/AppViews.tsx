@@ -32,7 +32,7 @@ import { MasteryRing, MilestoneTrack, NumberTicker } from './fx';
 import { PageHead } from './AppShell';
 import { InstallButton, LanguageSwitcher, OfflineCapabilities } from './Chrome';
 import { ConfirmDialog } from './ConfirmDialog';
-import { LivePanel, type LiveStatus } from './Landing';
+import { LivePanel } from './Landing';
 import { ConceptDetails, ConceptList, LearningMap } from './LearningMap';
 import { PreviewMap } from './PreviewMap';
 import { Button, Notice, StatusIcon } from './ui';
@@ -48,7 +48,6 @@ export type AppApi = {
   queued: Retry | null;
   sampleBusy: boolean;
   sampleError: ApiError | null;
-  live: LiveStatus;
   openLive: boolean;
   startSample: () => void;
   analyzeLive: (text: string, accessCode: string | undefined, signal: AbortSignal) => Promise<void>;
@@ -726,7 +725,7 @@ function DiagnosticStart({ app }: { app: AppApi }) {
       <div className="starts">
         <section className="card card--feature" aria-labelledby="ds-demo">
           <p className="card__kicker">
-            <NeedsNet />
+            <WorksOffline />
           </p>
           <h2 id="ds-demo" className="card__title">
             {t.app.demoCardTitle}
@@ -751,9 +750,8 @@ function DiagnosticStart({ app }: { app: AppApi }) {
         </section>
 
         <section className="card" aria-labelledby="ds-own">
-          {liveOpen && online ? (
+          {liveOpen ? (
             <LivePanel
-              status={app.live}
               onAnalyze={app.analyzeLive}
               onTrySample={app.startSample}
               onClose={() => setLiveOpen(false)}

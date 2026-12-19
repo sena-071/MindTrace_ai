@@ -51,6 +51,8 @@ async function request<T>(
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       signal: controller.signal,
       cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
     });
   } catch {
     if (init.signal?.aborted) throw new ApiError('CANCELLED', 'Request cancelled.');
@@ -92,8 +94,21 @@ async function request<T>(
   return data as T;
 }
 
-export function getStatus(signal?: AbortSignal) {
-  return request<StatusResponse>('/api/status', { method: 'GET', timeoutMs: 10_000, signal });
+export async function getStatus(signal?: AbortSignal): Promise<StatusResponse> {
+  // Only retry the read. Replaying a generation POST could spend quota twice.
+  for (let attempt = 0; ; attempt++) {
+    if (signal?.aborted) throw new ApiError('CANCELLED', 'Request cancelled.');
+    try {
+      const data = await request<StatusResponse>('/api/status', { method: 'GET', timeoutMs: 5000, signal });
+      if (typeof data.liveAvailable !== 'boolean' || typeof data.liveRequiresCode !== 'boolean' || data.sampleAvailable !== true) {
+        throw new ApiError('BAD_RESPONSE', 'Invalid availability response.');
+      }
+      return data;
+    } catch (error) {
+      if (attempt || signal?.aborted || !(error instanceof ApiError) || (error.status && error.status < 500)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  }
 }
 
 export function analyze(

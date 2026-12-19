@@ -26,7 +26,7 @@ import {
   type AppApi,
 } from './AppViews';
 import { ConnectionToast } from './Chrome';
-import { Landing, type LiveStatus } from './Landing';
+import { Landing } from './Landing';
 import { PracticeView } from './PracticeView';
 import type { ActionError, Retry } from './Workspace';
 
@@ -46,7 +46,6 @@ export function MindTraceApp() {
   const [actionError, setActionError] = useState<ActionError | null>(null);
   const [sampleBusy, setSampleBusy] = useState(false);
   const [sampleError, setSampleError] = useState<ApiError | null>(null);
-  const [status, setStatus] = useState<LiveStatus>({ kind: 'loading' });
   const [queued, setQueued] = useState<QueuedStep | null>(null);
   const [openLive, setOpenLive] = useState(false);
   const inFlight = useRef(false);
@@ -70,19 +69,6 @@ export function MindTraceApp() {
     }
     setBooted(true);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
-
-  // Live availability, checked once.
-  useEffect(() => {
-    const controller = new AbortController();
-    api
-      .getStatus(controller.signal)
-      .then((data) => setStatus({ kind: 'ok', data }))
-      .catch((e) => {
-        const err = toApiError(e);
-        if (err.code !== 'CANCELLED') setStatus({ kind: 'error', message: err.message });
-      });
-    return () => controller.abort();
   }, []);
 
   /** Apply server-backed state and persist it. "Saved" shows only if the write worked. */
@@ -248,7 +234,6 @@ export function MindTraceApp() {
   useEffect(() => {
     const onOnline = () => {
       void refreshHistory();
-      api.getStatus().then(data => setStatus({ kind: 'ok', data })).catch(() => {});
     };
     const synced = () => { refreshLocalHistory(); void refreshHistory(); };
     window.addEventListener('online', onOnline);
@@ -299,7 +284,6 @@ export function MindTraceApp() {
     queued,
     sampleBusy,
     sampleError,
-    live: status,
     openLive,
     startSample: () => void startSample(),
     analyzeLive,
@@ -316,7 +300,6 @@ export function MindTraceApp() {
   if (booted && route === 'landing') {
     content = (
       <Landing
-        status={status}
         resumable={shown}
         sampleBusy={sampleBusy}
         sampleError={sampleError}

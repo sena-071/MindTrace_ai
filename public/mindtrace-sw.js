@@ -10,7 +10,7 @@
  * - Every other /api/* request goes straight to the network: lessons, answers, history
  *   and Groq results are never cached here.
  */
-const CACHE = 'mindtrace-app-v3';
+const CACHE = 'mindtrace-app-v4';
 const PRACTICE = ['screen.css', 'lesson.mjs', 'screen.mjs', 'sync.mjs'].map((name) => '/api/practice/' + name);
 const SHELL = [
   '/',

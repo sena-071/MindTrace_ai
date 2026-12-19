@@ -3,7 +3,7 @@
 import { Crosshair, FileText, HardDrive, KeyRound, ShieldCheck, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { ApiError, type StatusResponse } from '@/lib/client/api';
+import { ApiError, getStatus, type StatusResponse } from '@/lib/client/api';
 import type { ConceptStatus, Session } from '@/lib/client/types';
 import { errorText, useT } from '@/lib/client/i18n';
 import { useOnline } from '@/lib/client/pwa';
@@ -13,20 +13,17 @@ import { InstallButton, LanguageSwitcher, NetworkBadge, OfflineCapabilities } fr
 import { PreviewMap } from './PreviewMap';
 import { SpotlightLayer } from './fx';
 import { MathText } from './MathText';
-import { Button, Notice, Spinner, StatusIcon } from './ui';
+import { Button, Notice, StatusIcon } from './ui';
 
-export type LiveStatus = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: StatusResponse };
 
 const MIN_CHARS = 10;
 const MAX_CHARS = 6000;
 
 export function LivePanel({
-  status,
   onAnalyze,
   onTrySample,
   onClose,
 }: {
-  status: LiveStatus;
   onAnalyze: (text: string, accessCode: string | undefined, signal: AbortSignal) => Promise<void>;
   onTrySample: () => void;
   onClose: () => void;
@@ -48,7 +45,19 @@ export function LivePanel({
     return () => abortRef.current?.abort();
   }, []);
 
-  const requiresCode = needCode || (status.kind === 'ok' && status.data.liveRequiresCode);
+  // This read is advisory. A slow or interrupted status request must never
+  // prevent an authorized submission to the actual generation endpoint.
+  const [status, setStatus] = useState<StatusResponse | null>(null);
+  const [check, setCheck] = useState(0);
+  useEffect(() => {
+    if (!online) return;
+    const controller = new AbortController();
+    getStatus(controller.signal)
+      .then(data => { if (!controller.signal.aborted) setStatus(data); })
+      .catch(() => { if (!controller.signal.aborted) setStatus(null); });
+    return () => controller.abort();
+  }, [online, check]);
+  const requiresCode = needCode || (status?.liveRequiresCode ?? process.env.NODE_ENV === 'production');
   const count = text.trim().length;
 
   const submit = async () => {
@@ -84,15 +93,7 @@ export function LivePanel({
     }
   };
 
-  if (status.kind === 'loading') {
-    return (
-      <div className="live live--status" role="status">
-        <Spinner /> {t.live.checking}
-      </div>
-    );
-  }
-
-  const unavailable = status.kind === 'error' || (status.kind === 'ok' && !status.data.liveAvailable);
+  const unavailable = status?.liveAvailable === false && !text && !busy;
   const closeButton = (
     <button type="button" className="iconbtn" onClick={onClose} aria-label={t.live.close}>
       <X size={18} aria-hidden="true" />
@@ -128,10 +129,14 @@ export function LivePanel({
       {unavailable ? (
         <Notice
           tone="info"
-          title={status.kind === 'error' ? t.live.statusError : t.live.notSetUp}
-          actions={<Button onClick={onTrySample}>{t.landing.ctaDemo}</Button>}
+          title={t.live.notSetUp}
+          actions={
+            <>
+              <Button onClick={() => setCheck(n => n + 1)}>{t.common.tryAgain}</Button>
+              <Button variant="secondary" onClick={onTrySample}>{t.landing.ctaDemo}</Button>
+            </>
+          }
         >
-          {status.kind === 'error' ? `${status.message} ` : null}
           {t.live.sampleRuns}
         </Notice>
       ) : (
@@ -255,7 +260,6 @@ export function LivePanel({
 }
 
 export function Landing({
-  status,
   resumable,
   sampleBusy,
   sampleError,
@@ -266,7 +270,6 @@ export function Landing({
   onPractice,
   onOpenApp,
 }: {
-  status: LiveStatus;
   resumable: Session | null;
   sampleBusy: boolean;
   sampleError: ApiError | null;
@@ -374,7 +377,6 @@ export function Landing({
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <LivePanel
-                    status={status}
                     onAnalyze={onAnalyze}
                     onTrySample={onStartSample}
                     onClose={() => {
