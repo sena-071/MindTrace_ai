@@ -13,7 +13,7 @@ export function useJourney(session: Session | null) {
   const runs = useMemo(() => allRuns(), [tick]);
   const earned = useMemo(() => earnedMilestones(session, history.lessons, runs), [session, history.lessons, runs]);
   const streak = useMemo(
-    () => streakDays([...history.lessons.map((h) => h.updatedAt)]),
+    () => streakDays([...history.lessons.filter(h => h.attempts.length).map((h) => h.updatedAt)]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [history.lessons, tick],
   );

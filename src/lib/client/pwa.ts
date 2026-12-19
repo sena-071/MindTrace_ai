@@ -6,6 +6,7 @@
  * assets and the public practice bank; API requests always go to the network.
  */
 
+import { registerWorker } from '../offline/sync.mjs';
 import { useSyncExternalStore } from 'react';
 
 /* ---------- Connection status ---------- */
@@ -82,8 +83,7 @@ export function startPwa() {
   if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
 
   // Same URL the client entry point registers, so the app never runs two workers.
-  navigator.serviceWorker
-    .register('/mindtrace-sw.js', { scope: '/' })
+  registerWorker()
     .then(() => navigator.serviceWorker.ready)
     .then((reg) => {
       // The first visit loads its scripts before the worker is in control, so hand it

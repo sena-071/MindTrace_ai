@@ -3,6 +3,7 @@
  * they can be opened offline. The copy holds the lesson map, answers and progress the
  * server returned; never pasted lesson text or access codes.
  */
+import { localHistory } from './demo';
 import { useSyncExternalStore } from 'react';
 import type { Attempt, Lesson, Mode, Session } from './types';
 
@@ -55,7 +56,21 @@ function load(): HistoryState {
   } catch {
     /* no copy on this device */
   }
+  state = includeLocal(state);
   return state;
+}
+
+function includeLocal(next: HistoryState): HistoryState {
+  const lessons = new Map(next.lessons.map(h => [h.id, h]));
+  for (const row of localHistory()) {
+    const cloud = lessons.get(row.id);
+    if (!cloud || cloud.attempts.length <= row.attempts.length) lessons.set(row.id, row);
+  }
+  return { ...next, lessons: [...lessons.values()].sort((a,b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0,25) };
+}
+
+export function refreshLocalHistory() {
+  set(includeLocal(load()));
 }
 
 function set(next: HistoryState) {
@@ -84,7 +99,7 @@ export function refreshHistory(): Promise<void> {
       } catch {
         /* shown now, not kept */
       }
-      set({ lessons, status: 'ok', fetchedAt });
+      set(includeLocal({ lessons, status: 'ok', fetchedAt }));
     })
     .catch(() => {
       const c = load();

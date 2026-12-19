@@ -349,34 +349,17 @@ export function Landing({
               {t.landing.lede}
             </motion.p>
             <div className="hero__actions">
-              {online ? (
-                <>
-                  <Button variant="lavender" onClick={onStartSample} busy={sampleBusy} busyLabel={t.landing.starting}>
-                    {t.landing.ctaDemo}
-                  </Button>
-                  <Button
-                    ref={liveButtonRef}
-                    variant="on-dark"
-                    aria-expanded={liveOpen}
-                    onClick={() => setLiveOpen(true)}
-                  >
-                    {t.landing.ctaAnalyze}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button variant="lavender" data-offline onClick={onPractice} icon={<HardDrive size={16} aria-hidden="true" />}>
-                    {t.practice.cta}
-                  </Button>
-                  <Button variant="on-dark" disabled aria-describedby="hero-offline-note">
-                    {t.landing.ctaDemo}
-                  </Button>
-                </>
-              )}
+              <Button variant="lavender" onClick={onStartSample} busy={sampleBusy} busyLabel={t.landing.starting}>
+                {t.landing.ctaDemo}
+              </Button>
+              <Button ref={liveButtonRef} variant="on-dark" disabled={!online}
+                aria-expanded={liveOpen} onClick={() => setLiveOpen(true)}>
+                {t.landing.ctaAnalyze}
+              </Button>
             </div>
             {!online ? (
               <p className="hero__note hero__note--offline" id="hero-offline-note">
-                {t.net.demoNeedsNet} {t.live.offline}
+                {t.net.demoOffline} {t.live.offline}
               </p>
             ) : sampleError ? (
               <Notice

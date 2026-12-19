@@ -214,7 +214,6 @@ export function OverviewView({ app }: { app: AppApi }) {
                   onClick={app.startSample}
                   busy={app.sampleBusy}
                   busyLabel={t.landing.starting}
-                  disabled={!online}
                   aria-describedby={!online ? 'ov-net' : undefined}
                 >
                   {t.app.startDemo}
@@ -745,7 +744,6 @@ function DiagnosticStart({ app }: { app: AppApi }) {
               onClick={app.startSample}
               busy={app.sampleBusy}
               busyLabel={t.landing.starting}
-              disabled={!online}
             >
               {t.app.startDemo}
             </Button>

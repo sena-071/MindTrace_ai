@@ -130,6 +130,7 @@ export function step(row: PracticeRow, action: string): StepResult {
     const me = profile();
     if (next.owner !== me && next.owner === 'guest') next = { ...next, owner: me };
     run(next.language, next.actions); // validates the step before it is stored
+    if (next.owner !== me) return { row, stored: false };
     if (!write(next)) {
       // Another tab moved this run further: continue from the stored copy.
       const stored = (records(me) as PracticeRow[]).find((r) => r.id === row.id);

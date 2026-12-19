@@ -4,7 +4,8 @@ import { MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as api from '@/lib/client/api';
 import { ApiError } from '@/lib/client/api';
-import { clearHistoryCopy, refreshHistory } from '@/lib/client/history';
+import { startDemo, stepDemo } from '@/lib/client/demo';
+import { clearHistoryCopy, refreshHistory, refreshLocalHistory } from '@/lib/client/history';
 import { useDocumentLocale, useT } from '@/lib/client/i18n';
 import { bumpProgress, clearDays } from '@/lib/client/milestones';
 import { clearRuns } from '@/lib/client/practice-run';
@@ -84,10 +85,10 @@ export function MindTraceApp() {
   }, []);
 
   /** Apply server-backed state and persist it. "Saved" shows only if the write worked. */
-  const commit = useCallback((next: Session, nextPending: PendingFeedback | null) => {
+  const commit = useCallback((next: Session, nextPending: PendingFeedback | null, durable = true) => {
     setSession(next);
     setPending(nextPending);
-    setSaved(saveProgress({ session: next, pending: nextPending }));
+    setSaved(saveProgress({ session: next, pending: nextPending }) && durable);
   }, []);
 
   /** Keep a step for later when the device is offline. */
@@ -118,7 +119,7 @@ export function MindTraceApp() {
     setSampleError(null);
     setBusy(true);
     try {
-      enterSession(await api.analyze({ mode: 'sample' }));
+      enterSession(startDemo(t.locale));
     } catch (e) {
       const err = toApiError(e);
       // "Practice again" on a finished report shows the error in place; elsewhere, near the button.
@@ -129,7 +130,7 @@ export function MindTraceApp() {
       setSampleBusy(false);
       setBusy(false);
     }
-  }, [enterSession, session]);
+  }, [enterSession, session, t.locale]);
 
   const analyzeLive = useCallback(
     async (text: string, accessCode: string | undefined, signal: AbortSignal) => {
@@ -144,9 +145,25 @@ export function MindTraceApp() {
     [enterSession],
   );
 
+  const applyDemo = useCallback((current: Session, action: string) => {
+    try {
+      const { session: next, stored } = stepDemo(current, action, t.locale);
+      clearQueued();
+      setQueued(null);
+      setActionError(null);
+      commit(next, next.feedback && current.question
+        ? { question: current.question, selectedOptionId: action, feedback: next.feedback } : null, stored);
+      refreshLocalHistory();
+      if (action !== 'next') bumpProgress();
+    } catch (e) {
+      setActionError({ error: toApiError(e), retry: null });
+    }
+  }, [commit, t.locale]);
+
   const submitAnswer = useCallback(
     async (optionId: string) => {
       if (!session?.question || inFlight.current || pending) return;
+      if (session.mode === 'sample') return applyDemo(session, optionId);
       const question = session.question;
       if (isOffline()) {
         queue(session.sessionToken, { kind: 'answer', optionId });
@@ -174,7 +191,7 @@ export function MindTraceApp() {
         setBusy(false);
       }
     },
-    [session, pending, commit, queue],
+    [session, pending, commit, queue, applyDemo],
   );
 
   const continueAfterFeedback = useCallback(() => {
@@ -185,6 +202,7 @@ export function MindTraceApp() {
 
   const startRetest = useCallback(async () => {
     if (!session || session.stage !== 'remediation' || inFlight.current) return;
+    if (session.mode === 'sample') return applyDemo(session, 'next');
     if (isOffline()) {
       queue(session.sessionToken, { kind: 'continue' });
       return;
@@ -205,7 +223,7 @@ export function MindTraceApp() {
       inFlight.current = false;
       setBusy(false);
     }
-  }, [session, commit, queue]);
+  }, [session, commit, queue, applyDemo]);
 
   const retry = useCallback(
     (r: Retry) => {
@@ -221,15 +239,20 @@ export function MindTraceApp() {
     if (!queued) return;
     const flush = () => retry(queued);
     window.addEventListener('online', flush);
-    if (navigator.onLine) flush();
+    if (navigator.onLine || session?.mode === 'sample') flush();
     return () => window.removeEventListener('online', flush);
-  }, [queued, retry]);
+  }, [queued, retry, session]);
 
   // Saved history refreshes when the connection returns.
   useEffect(() => {
     const onOnline = () => void refreshHistory();
+    const synced = () => void refreshHistory();
     window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
+    window.addEventListener('mindtrace:synced', synced);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('mindtrace:synced', synced);
+    };
   }, []);
 
   const newLesson = useCallback((opts?: { openLive?: boolean }) => {
